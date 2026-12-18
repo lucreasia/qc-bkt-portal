@@ -428,6 +428,8 @@ export async function openEntryModal(username, year, monthIndex, isReadOnly = fa
   remarksInput.disabled = isReadOnly;
 
   document.getElementById('modal-entry').classList.remove('hidden');
+  const bodyEl = document.getElementById('modal-entry-body');
+  if (bodyEl) bodyEl.scrollTop = 0;
   renderIcons(document.getElementById('modal-entry'));
 }
 
