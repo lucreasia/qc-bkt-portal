@@ -21,7 +21,8 @@ import {
   showToast,
   formatErrorMessage,
   renderIcons,
-  setButtonLoading
+  setButtonLoading,
+  normalizeExpectedList
 } from './utils.js';
 
 import { logAuditEvent } from './audit.js';
@@ -405,14 +406,23 @@ export async function renderAdminLotAnswersConfig() {
           </div>
         `;
       } else if (t.type === 'select') {
-        const optionsHtml = (t.options || []).map(opt => `<option value="${esc(opt)}" ${savedAns.expected === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('');
+        const selectedList = normalizeExpectedList(savedAns.expected);
+        const selectedSet = new Set(selectedList.map(v => v.toLowerCase()));
+        const checkboxesHtml = (t.options || []).map((opt) => {
+          const isChecked = selectedSet.has(String(opt).trim().toLowerCase());
+          return `
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer select-none transition bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 has-[:checked]:bg-indigo-50 has-[:checked]:border-indigo-400 has-[:checked]:text-indigo-800 has-[:checked]:font-semibold">
+              <input type="checkbox" class="ans-multi-checkbox w-3.5 h-3.5 rounded accent-indigo-600 focus:ring-indigo-500" value="${esc(opt)}" ${isChecked ? 'checked' : ''}>
+              <span>${esc(opt)}</span>
+            </label>
+          `;
+        }).join('');
         lvDiv.innerHTML = `
           <label class="block text-xs font-bold text-indigo-700">${esc(lv)}</label>
-          <span class="text-[10px] text-slate-500 block">คำตอบที่ถูกต้อง (Expected)</span>
-          <select id="ans_${esc(t.id)}_lv${lvIdx}_expected" class="w-full text-xs bg-white border border-slate-200 rounded-lg p-1.5 focus:ring-2 focus:ring-indigo-500">
-            <option value="">-- เลือกคำตอบเฉลย --</option>
-            ${optionsHtml}
-          </select>
+          <span class="text-[10px] text-slate-500 block">คำตอบที่ถูกต้อง (เลือกได้มากกว่า 1 ข้อ)</span>
+          <div id="ans_${esc(t.id)}_lv${lvIdx}_group" class="flex flex-wrap gap-1.5 pt-1">
+            ${checkboxesHtml || '<span class="text-[11px] text-slate-400">ยังไม่มีตัวเลือกในแบบทดสอบนี้</span>'}
+          </div>
         `;
       } else {
         lvDiv.innerHTML = `
@@ -450,6 +460,14 @@ export async function handleSaveLotAnswers(onSavedCallback) {
           const minVal = document.getElementById(`ans_${t.id}_lv${lvIdx}_min`)?.value.trim() || '';
           const maxVal = document.getElementById(`ans_${t.id}_lv${lvIdx}_max`)?.value.trim() || '';
           tAns[lv] = { min: minVal, max: maxVal };
+        } else if (t.type === 'select') {
+          const groupEl = document.getElementById(`ans_${t.id}_lv${lvIdx}_group`);
+          const expList = groupEl
+            ? Array.from(groupEl.querySelectorAll('input.ans-multi-checkbox:checked'))
+                .map(cb => cb.value.trim())
+                .filter(Boolean)
+            : [];
+          tAns[lv] = { expected: expList };
         } else {
           const expVal = document.getElementById(`ans_${t.id}_lv${lvIdx}_expected`)?.value.trim() || '';
           tAns[lv] = { expected: expVal };

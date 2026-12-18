@@ -267,3 +267,14 @@ export function setButtonLoading(button, isLoading, loadingText = 'กำลั�
     renderIcons(button);
   }
 }
+
+// Normalize single-string or array answer key into a clean string array
+export function normalizeExpectedList(expected) {
+  if (Array.isArray(expected)) {
+    return expected.map(v => String(v).trim()).filter(Boolean);
+  }
+  if (typeof expected === 'string' && expected.trim() !== '') {
+    return [expected.trim()];
+  }
+  return [];
+}
