@@ -556,9 +556,9 @@ export async function renderAdminUsersTable(callbacks = {}) {
     );
 
     const editUserBtn = document.createElement('button');
-    editUserBtn.className = 'p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition';
+    editUserBtn.className = 'px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-xs font-medium transition inline-flex items-center gap-1.5';
     editUserBtn.title = 'แก้ไขข้อมูลผู้ใช้งาน';
-    editUserBtn.innerHTML = '<i data-lucide="edit-3" class="w-3.5 h-3.5"></i>';
+    editUserBtn.innerHTML = '<i data-lucide="edit-3" class="w-3.5 h-3.5"></i><span>แก้ไข</span>';
     editUserBtn.onclick = () => openEditUserModal(u, isSelf);
     actWrap.appendChild(editUserBtn);
 
@@ -568,29 +568,10 @@ export async function renderAdminUsersTable(callbacks = {}) {
       selfBadge.textContent = 'บัญชีที่กำลังใช้งาน';
       actWrap.appendChild(selfBadge);
     } else {
-      const toggleRoleBtn = document.createElement('button');
-      toggleRoleBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-lg border transition ' + 
-        (isAdmin ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100');
-      toggleRoleBtn.textContent = isAdmin ? 'เปลี่ยนเป็น ผู้ใช้งาน' : 'แต่งตั้งเป็น Admin';
-      toggleRoleBtn.onclick = async () => {
-        const newRole = isAdmin ? 'user' : 'admin';
-        if (confirm(`ต้องการเปลี่ยนสิทธิ์ของ "${u.name}" เป็น "${newRole}" หรือไม่?`)) {
-          await apiUpdateUser(u.uid, { role: newRole });
-          showToast('อัปเดตสิทธิ์การใช้งานเรียบร้อยแล้ว');
-          logAuditEvent(
-            'USER_ROLE_CHANGE',
-            'USER',
-            u.username || u.email,
-            `เปลี่ยนสิทธิ์ของ ${u.name} เป็น ${newRole === 'admin' ? 'ผู้ดูแลระบบ (Admin)' : 'ผู้ใช้งานทั่วไป'}`
-          );
-          renderAdminUsersTable(callbacks);
-        }
-      };
-
       const delUserBtn = document.createElement('button');
-      delUserBtn.className = 'p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition';
+      delUserBtn.className = 'px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-xs font-medium transition inline-flex items-center gap-1.5';
       delUserBtn.title = 'ลบผู้ใช้งานนี้';
-      delUserBtn.innerHTML = '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i>';
+      delUserBtn.innerHTML = '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>ลบ</span>';
       delUserBtn.onclick = async () => {
         if (confirm(`คุณต้องการลบผู้ใช้งาน "${u.name}" (${u.email}) ออกจากระบบหรือไม่?`)) {
           await apiDeleteUser(u.uid);
@@ -607,7 +588,6 @@ export async function renderAdminUsersTable(callbacks = {}) {
         }
       };
 
-      actWrap.appendChild(toggleRoleBtn);
       actWrap.appendChild(delUserBtn);
     }
 
