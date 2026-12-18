@@ -28,6 +28,7 @@ let userOthersOpen = false;
 let currentEditingSubmission = null;
 let currentModalTestConfigs = [];
 let currentMachineCounts = {}; // { [testId]: number }
+let currentDraftResults = {};
 let cachedUserLots = {};
 
 // Setup Collapsible Accordion Sections in User Dashboard
@@ -444,11 +445,30 @@ export function closeEntryModal() {
   document.getElementById('modal-entry').classList.add('hidden');
 }
 
+function captureCurrentInputsForTest(test, machineCount) {
+  const levels = test.enableLevels && test.levels?.length > 0 ? test.levels : ['Result'];
+  if (!currentDraftResults[test.id]) currentDraftResults[test.id] = {};
+  for (let m = 1; m <= machineCount; m++) {
+    const machineName = `เครื่องที่ ${m}`;
+    const mObj = {};
+    levels.forEach((lv, lvIdx) => {
+      const field = document.getElementById(`input_${test.id}_m${m}_lv${lvIdx}`);
+      if (field) {
+        mObj[lv] = field.value;
+      }
+    });
+    if (Object.keys(mObj).length > 0) {
+      currentDraftResults[test.id][machineName] = mObj;
+    }
+  }
+}
+
 // Render Test Fields dynamically with full XSS Sanitization
 function renderDynamicModalFields(isReadOnly) {
   const container = document.getElementById('dynamic-test-fields');
   container.innerHTML = '';
   currentMachineCounts = {};
+  currentDraftResults = JSON.parse(JSON.stringify(currentEditingSubmission?.results || {}));
 
   currentModalTestConfigs.forEach((test, idx) => {
     const existingTestRes = currentEditingSubmission?.results?.[test.id] || {};
@@ -490,6 +510,7 @@ function renderDynamicModalFields(isReadOnly) {
           showToast(`รายการทดสอบนี้กำหนดให้บันทึกได้สูงสุด ${test.maxMachines || 3} เครื่องค่ะ`, 'error');
           return;
         }
+        captureCurrentInputsForTest(test, currentMachineCounts[test.id] || 1);
         currentMachineCounts[test.id]++;
         renderMachinesForTest(test, isReadOnly);
       };
@@ -509,7 +530,7 @@ function renderMachinesForTest(test, isReadOnly) {
 
   const count = currentMachineCounts[test.id] || 1;
   const levels = test.enableLevels && test.levels?.length > 0 ? test.levels : ['Result'];
-  const existingTestRes = currentEditingSubmission?.results?.[test.id] || {};
+  const existingTestRes = currentDraftResults[test.id] || {};
 
   for (let m = 1; m <= count; m++) {
     const machineName = `เครื่องที่ ${m}`;
@@ -574,6 +595,11 @@ function renderMachinesForTest(test, isReadOnly) {
     if (remBtn) {
       remBtn.addEventListener('click', () => {
         if (currentMachineCounts[test.id] > 1) {
+          const prevCount = currentMachineCounts[test.id];
+          captureCurrentInputsForTest(test, prevCount);
+          if (currentDraftResults[test.id]) {
+            delete currentDraftResults[test.id][`เครื่องที่ ${prevCount}`];
+          }
           currentMachineCounts[test.id]--;
           renderMachinesForTest(test, isReadOnly);
         }

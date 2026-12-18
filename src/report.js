@@ -16,7 +16,8 @@ import {
   showToast,
   formatErrorMessage,
   renderIcons,
-  setButtonLoading
+  setButtonLoading,
+  normalizeExpectedList
 } from './utils.js';
 
 import { logAuditEvent } from './audit.js';
@@ -265,11 +266,15 @@ export async function renderAdminResultsTable(onOpenEntry) {
                       ? `<span class="text-[10px] text-emerald-600 font-bold ml-1">✓ Pass</span>`
                       : `<span class="text-[10px] text-rose-500 font-bold ml-1">✕ Out (${esc(min)}-${esc(max)})</span>`;
                   }
-                } else if (ansInfo.expected) {
-                  const isPass = (val.toLowerCase().trim() === ansInfo.expected.toLowerCase().trim());
-                  evalBadge = isPass 
-                    ? `<span class="text-[10px] text-emerald-600 font-bold ml-1">✓ Pass</span>`
-                    : `<span class="text-[10px] text-rose-500 font-bold ml-1">✕ (เฉลย: ${esc(ansInfo.expected)})</span>`;
+                } else {
+                  const expectedList = normalizeExpectedList(ansInfo.expected);
+                  if (expectedList.length > 0) {
+                    const normalizedVal = String(val).toLowerCase().trim();
+                    const isPass = expectedList.some(exp => exp.toLowerCase() === normalizedVal);
+                    evalBadge = isPass 
+                      ? `<span class="text-[10px] text-emerald-600 font-bold ml-1">✓ Pass</span>`
+                      : `<span class="text-[10px] text-rose-500 font-bold ml-1">✕ (เฉลย: ${esc(expectedList.join(' / '))})</span>`;
+                  }
                 }
               }
               return `<div class="text-xs"><span class="text-slate-400 font-medium">${esc(lv)}:</span> <strong class="text-slate-800">${esc(val)}</strong>${evalBadge}</div>`;
@@ -522,9 +527,14 @@ export async function exportAdminResultsCsv() {
                     evalResult = (numVal >= min && numVal <= max) ? 'ผ่านเกณฑ์ (Pass)' : 'นอกเกณฑ์ (Out of Range)';
                   }
                 }
-              } else if (ansInfo.expected) {
-                targetRange = ansInfo.expected;
-                evalResult = (val.toLowerCase().trim() === ansInfo.expected.toLowerCase().trim()) ? 'ผ่านเกณฑ์ (Pass)' : 'ไม่ตรงเกณฑ์';
+              } else {
+                const expectedList = normalizeExpectedList(ansInfo.expected);
+                if (expectedList.length > 0) {
+                  targetRange = expectedList.join(' / ');
+                  const normalizedVal = String(val).toLowerCase().trim();
+                  const isPass = expectedList.some(exp => exp.toLowerCase() === normalizedVal);
+                  evalResult = isPass ? 'ผ่านเกณฑ์ (Pass)' : 'ไม่ตรงเกณฑ์';
+                }
               }
             }
 
@@ -661,11 +671,16 @@ export async function openPdfModal(targetUser = 'ALL') {
                     : '<span class="text-rose-600 font-bold">นอกเกณฑ์ (Out of Range)</span>';
                 }
               }
-            } else if (ansInfo.expected) {
-              rangeText = esc(ansInfo.expected);
-              evalText = (val.toLowerCase().trim() === ansInfo.expected.toLowerCase().trim())
-                ? '<span class="text-emerald-700 font-bold">ผ่านเกณฑ์ (Pass)</span>'
-                : '<span class="text-rose-600 font-bold">ไม่ตรงเกณฑ์</span>';
+            } else {
+              const expectedList = normalizeExpectedList(ansInfo.expected);
+              if (expectedList.length > 0) {
+                rangeText = esc(expectedList.join(' / '));
+                const normalizedVal = String(val).toLowerCase().trim();
+                const isPass = expectedList.some(exp => exp.toLowerCase() === normalizedVal);
+                evalText = isPass
+                  ? '<span class="text-emerald-700 font-bold">ผ่านเกณฑ์ (Pass)</span>'
+                  : '<span class="text-rose-600 font-bold">ไม่ตรงเกณฑ์</span>';
+              }
             }
           }
 

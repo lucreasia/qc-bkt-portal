@@ -614,7 +614,7 @@
 
   <!-- ================= SYSTEM FOOTER ================= -->
   <footer class="py-6 text-center text-xs text-slate-400 space-y-1 no-print select-none">
-    <p class="font-medium text-slate-500">QC Online System V1.0.1</p>
+    <p class="font-medium text-slate-500">QC Online System V1.0.2</p>
     <p>@2026 LR Project</p>
   </footer>
 
@@ -722,14 +722,14 @@
     </div>
   </div>
 
-  <!-- ================= MODAL: CREATE USER ================= -->
+  <!-- ================= MODAL: CREATE / EDIT USER ================= -->
   <div id="modal-user-create" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh]">
       
       <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
         <div>
-          <h3 class="text-base font-bold text-slate-800">สร้างบัญชีผู้ใช้งานใหม่</h3>
-          <p class="text-xs text-slate-500">กรอกข้อมูลหน่วยงานและรหัสผ่านเริ่มต้น</p>
+          <h3 id="modal-user-title" class="text-base font-bold text-slate-800">สร้างบัญชีผู้ใช้งานใหม่</h3>
+          <p id="modal-user-subtitle" class="text-xs text-slate-500">กรอกข้อมูลหน่วยงานและรหัสผ่านเริ่มต้น</p>
         </div>
         <button id="modal-user-close-btn" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 flex items-center justify-center transition">
           <i data-lucide="x" class="w-5 h-5"></i>
@@ -737,14 +737,15 @@
       </div>
 
       <form id="form-user-create" class="flex flex-col flex-1 min-h-0 overflow-hidden">
-        <div class="flex-1 overflow-y-auto overscroll-contain p-6 space-y-4">
+        <div id="modal-user-body" class="flex-1 overflow-y-auto overscroll-contain p-6 space-y-4">
+          <input type="hidden" id="edit-user-uid">
           <div>
             <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">รหัสผู้ใช้งานหรืออีเมล</label>
             <input type="text" id="new-user-email" required placeholder="รหัส@bkt.com หรือพิมพ์เฉพาะรหัส" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
-            <p class="text-[11px] text-slate-400 mt-0.5">ระบบจะเติม @bkt.com ให้อัตโนมัติหากพิมพ์เฉพาะรหัส</p>
+            <p id="new-user-email-hint" class="text-[11px] text-slate-400 mt-0.5">ระบบจะเติม @bkt.com ให้อัตโนมัติหากพิมพ์เฉพาะรหัส</p>
           </div>
 
-          <div>
+          <div id="new-user-password-wrap">
             <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">รหัสผ่านเริ่มต้น (Password)</label>
             <input type="password" id="new-user-password" required minlength="6" placeholder="อย่างน้อย 6 ตัวอักษร" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
           </div>
@@ -785,7 +786,7 @@
           </button>
           <button type="submit" id="btn-save-new-user" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl shadow-md shadow-indigo-600/20 transition flex items-center gap-1.5">
             <i data-lucide="user-check" class="w-4 h-4"></i>
-            <span>สร้างผู้ใช้งาน</span>
+            <span id="btn-save-new-user-label">สร้างผู้ใช้งาน</span>
           </button>
         </div>
       </form>

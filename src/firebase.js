@@ -328,9 +328,34 @@ export async function apiCreateUserByAdmin({ email, password, name, code, depart
   const secondaryAuth = getAuth(secondaryApp);
 
   try {
-    const cred = await createUserWithEmailAndPassword(secondaryAuth, normEmail, password);
-    const newUid = cred.user.uid;
+    let cred;
+    let isRestored = false;
 
+    try {
+      cred = await createUserWithEmailAndPassword(secondaryAuth, normEmail, password);
+    } catch (authErr) {
+      if (authErr.code !== 'auth/email-already-in-use') {
+        throw authErr;
+      }
+
+      // Check if user still exists in Firestore users collection
+      const existingUsers = await apiGetUsers(true);
+      const existsInDb = existingUsers.some(u => (u.email || '').toLowerCase() === normEmail);
+
+      if (existsInDb) {
+        throw new Error(`อีเมล ${normEmail} มีอยู่ในตารางผู้ใช้งานแล้ว หากต้องการปรับข้อมูลกรุณากดปุ่มแก้ไข`);
+      }
+
+      // Previously deleted from Firestore, but Auth account remains: re-link & restore using original password
+      try {
+        cred = await signInWithEmailAndPassword(secondaryAuth, normEmail, password);
+        isRestored = true;
+      } catch (_signInErr) {
+        throw new Error(`รหัสผู้ใช้ ${normEmail} เคยถูกสร้างและลบไปแล้ว แต่บัญชียังค้างอยู่ในระบบยืนยันตัวตน (Firebase Auth) กรุณากรอกรหัสผ่านเดิมของบัญชีนี้เพื่อนำกลับมาใช้งานใหม่`);
+      }
+    }
+
+    const newUid = cred.user.uid;
     const newUserDoc = {
       uid: newUid,
       email: normEmail,
@@ -340,27 +365,26 @@ export async function apiCreateUserByAdmin({ email, password, name, code, depart
       department: department || 'แผนกห้องปฏิบัติการมาตรฐาน',
       contact: contact || '-',
       role: role || 'user',
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      ...(isRestored ? { restoredAt: new Date().toISOString() } : {})
     };
 
     // Save directly to main Cloud Firestore
     await setDoc(doc(db, 'users', newUid), newUserDoc);
     cacheUsers = null;
 
-    await signOut(secondaryAuth).catch(() => {});
-    await deleteApp(secondaryApp).catch(() => {});
-
-    return newUserDoc;
+    return { ...newUserDoc, restored: isRestored };
   } catch (err) {
-    await signOut(secondaryAuth).catch(() => {});
-    await deleteApp(secondaryApp).catch(() => {});
-    if (err.code === 'auth/email-already-in-use') {
-      throw new Error(`อีเมล ${normEmail} มีอยู่ในระบบแล้ว`);
-    }
     if (err.code === 'auth/weak-password') {
       throw new Error('รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร');
     }
-    throw new Error(`ไม่สามารถสร้างผู้ใช้งานในระบบได้: ${err.message}`);
+    if (err.code) {
+      throw new Error(`ไม่สามารถสร้างผู้ใช้งานในระบบได้: ${err.message}`);
+    }
+    throw err;
+  } finally {
+    await signOut(secondaryAuth).catch(() => {});
+    await deleteApp(secondaryApp).catch(() => {});
   }
 }
 
