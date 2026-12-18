@@ -555,6 +555,13 @@ export async function renderAdminUsersTable(callbacks = {}) {
         (u.email && currentUser.email && u.email.toLowerCase() === currentUser.email.toLowerCase()))
     );
 
+    const editUserBtn = document.createElement('button');
+    editUserBtn.className = 'p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition';
+    editUserBtn.title = 'แก้ไขข้อมูลผู้ใช้งาน';
+    editUserBtn.innerHTML = '<i data-lucide="edit-3" class="w-3.5 h-3.5"></i>';
+    editUserBtn.onclick = () => openEditUserModal(u, isSelf);
+    actWrap.appendChild(editUserBtn);
+
     if (isSelf) {
       const selfBadge = document.createElement('span');
       selfBadge.className = 'px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-100 text-slate-500 border border-slate-200 select-none';
@@ -616,8 +623,86 @@ export async function renderAdminUsersTable(callbacks = {}) {
 export function openCreateUserModal() {
   const form = document.getElementById('form-user-create');
   form?.reset();
-  document.getElementById('modal-user-create')?.classList.remove('hidden');
-  renderIcons(document.getElementById('modal-user-create'));
+
+  const editUidInput = document.getElementById('edit-user-uid');
+  if (editUidInput) editUidInput.value = '';
+
+  const titleEl = document.getElementById('modal-user-title');
+  const subtitleEl = document.getElementById('modal-user-subtitle');
+  if (titleEl) titleEl.textContent = 'สร้างบัญชีผู้ใช้งานใหม่';
+  if (subtitleEl) subtitleEl.textContent = 'กรอกข้อมูลหน่วยงานและรหัสผ่านเริ่มต้น';
+
+  const emailInput = document.getElementById('new-user-email');
+  if (emailInput) {
+    emailInput.disabled = false;
+    emailInput.classList.remove('bg-slate-100', 'text-slate-500');
+  }
+  const emailHint = document.getElementById('new-user-email-hint');
+  if (emailHint) emailHint.textContent = 'ระบบจะเติม @bkt.com ให้อัตโนมัติหากพิมพ์เฉพาะรหัส';
+
+  const pwWrap = document.getElementById('new-user-password-wrap');
+  const pwInput = document.getElementById('new-user-password');
+  pwWrap?.classList.remove('hidden');
+  if (pwInput) pwInput.required = true;
+
+  const roleSelect = document.getElementById('new-user-role');
+  if (roleSelect) roleSelect.disabled = false;
+
+  const saveLabel = document.getElementById('btn-save-new-user-label');
+  if (saveLabel) saveLabel.textContent = 'สร้างผู้ใช้งาน';
+
+  const modal = document.getElementById('modal-user-create');
+  modal?.classList.remove('hidden');
+  const bodyEl = document.getElementById('modal-user-body');
+  if (bodyEl) bodyEl.scrollTop = 0;
+  renderIcons(modal);
+}
+
+export function openEditUserModal(u, isSelf = false) {
+  const form = document.getElementById('form-user-create');
+  form?.reset();
+
+  const editUidInput = document.getElementById('edit-user-uid');
+  if (editUidInput) editUidInput.value = u.uid || '';
+
+  const titleEl = document.getElementById('modal-user-title');
+  const subtitleEl = document.getElementById('modal-user-subtitle');
+  if (titleEl) titleEl.textContent = 'แก้ไขข้อมูลผู้ใช้งาน';
+  if (subtitleEl) subtitleEl.textContent = 'แก้ไขชื่อหน่วยงาน รหัสสมาชิก แผนก ผู้ประสานงาน และสิทธิ์การใช้งาน';
+
+  const emailInput = document.getElementById('new-user-email');
+  if (emailInput) {
+    emailInput.value = u.email || u.username || '';
+    emailInput.disabled = true;
+    emailInput.classList.add('bg-slate-100', 'text-slate-500');
+  }
+  const emailHint = document.getElementById('new-user-email-hint');
+  if (emailHint) emailHint.textContent = 'อีเมล/รหัสล็อกอินผูกกับระบบยืนยันตัวตน (แก้ไขข้อมูลโปรไฟล์ด้านล่างได้ทันที)';
+
+  const pwWrap = document.getElementById('new-user-password-wrap');
+  const pwInput = document.getElementById('new-user-password');
+  pwWrap?.classList.add('hidden');
+  if (pwInput) pwInput.required = false;
+
+  document.getElementById('new-user-name').value = u.name || '';
+  document.getElementById('new-user-code').value = u.code || '';
+  document.getElementById('new-user-department').value = u.department || '';
+  document.getElementById('new-user-contact').value = u.contact || '';
+
+  const roleSelect = document.getElementById('new-user-role');
+  if (roleSelect) {
+    roleSelect.value = u.role || 'user';
+    roleSelect.disabled = Boolean(isSelf);
+  }
+
+  const saveLabel = document.getElementById('btn-save-new-user-label');
+  if (saveLabel) saveLabel.textContent = 'บันทึกการแก้ไข';
+
+  const modal = document.getElementById('modal-user-create');
+  modal?.classList.remove('hidden');
+  const bodyEl = document.getElementById('modal-user-body');
+  if (bodyEl) bodyEl.scrollTop = 0;
+  renderIcons(modal);
 }
 
 export function closeCreateUserModal() {
@@ -628,39 +713,76 @@ export async function handleCreateUser(e, callbacks = {}) {
   e.preventDefault();
   const btn = document.getElementById('btn-save-new-user');
 
+  const editUid = document.getElementById('edit-user-uid')?.value.trim() || '';
   const email = document.getElementById('new-user-email').value.trim();
   const password = document.getElementById('new-user-password').value;
   const name = document.getElementById('new-user-name').value.trim();
   const code = document.getElementById('new-user-code').value.trim();
   const department = document.getElementById('new-user-department').value.trim();
   const contact = document.getElementById('new-user-contact').value.trim();
-  const role = document.getElementById('new-user-role').value;
+  const roleSelect = document.getElementById('new-user-role');
+  const role = roleSelect?.value || 'user';
 
-  setButtonLoading(btn, true, 'กำลังสร้างบัญชี...');
+  const isEditMode = Boolean(editUid);
+  setButtonLoading(btn, true, isEditMode ? 'กำลังบันทึกการแก้ไข...' : 'กำลังสร้างบัญชี...');
 
   try {
-    await apiCreateUserByAdmin({
-      email,
-      password,
-      name,
-      code,
-      department,
-      contact,
-      role
-    });
-    showToast(`สร้างบัญชีผู้ใช้งาน ${email} สำเร็จเรียบร้อย`);
-    logAuditEvent(
-      'USER_CREATE',
-      'USER',
-      email,
-      `สร้างบัญชีผู้ใช้ใหม่: ${name} (${code || '-'}) สิทธิ์ ${role === 'admin' ? 'ผู้ดูแลระบบ' : 'ผู้ใช้งาน'}`
-    );
+    if (isEditMode) {
+      const updates = {
+        name,
+        code,
+        department,
+        contact
+      };
+      if (roleSelect && !roleSelect.disabled) {
+        updates.role = role;
+      }
+
+      await apiUpdateUser(editUid, updates);
+      showToast(`อัปเดตข้อมูลผู้ใช้งาน ${name} เรียบร้อยแล้ว`);
+      logAuditEvent(
+        'USER_UPDATE',
+        'USER',
+        email || editUid,
+        `แก้ไขข้อมูลผู้ใช้: ${name} (รหัส: ${code || '-'}, แผนก: ${department || '-'}, ติดต่อ: ${contact || '-'})`
+      );
+    } else {
+      const created = await apiCreateUserByAdmin({
+        email,
+        password,
+        name,
+        code,
+        department,
+        contact,
+        role
+      });
+
+      if (created?.restored) {
+        showToast(`กู้คืนและอัปเดตบัญชีผู้ใช้งาน ${created.email} สำเร็จเรียบร้อย`);
+        logAuditEvent(
+          'USER_RESTORE',
+          'USER',
+          created.email,
+          `กู้คืนบัญชีที่เคยถูกลบ: ${name} (${code || '-'}) สิทธิ์ ${role === 'admin' ? 'ผู้ดูแลระบบ' : 'ผู้ใช้งาน'}`
+        );
+      } else {
+        showToast(`สร้างบัญชีผู้ใช้งาน ${email} สำเร็จเรียบร้อย`);
+        logAuditEvent(
+          'USER_CREATE',
+          'USER',
+          email,
+          `สร้างบัญชีผู้ใช้ใหม่: ${name} (${code || '-'}) สิทธิ์ ${role === 'admin' ? 'ผู้ดูแลระบบ' : 'ผู้ใช้งาน'}`
+        );
+      }
+    }
+
     closeCreateUserModal();
     renderAdminUsersTable(callbacks);
     loadAdminUsersDropdown();
     if (callbacks.renderResults) callbacks.renderResults();
+    if (callbacks.renderMatrix) callbacks.renderMatrix();
   } catch (err) {
-    showToast(`ไม่สามารถสร้างผู้ใช้งาน: ${formatErrorMessage(err)}`, 'error');
+    showToast(`${isEditMode ? 'ไม่สามารถบันทึกการแก้ไข' : 'ไม่สามารถสร้างผู้ใช้งาน'}: ${formatErrorMessage(err)}`, 'error');
   } finally {
     setButtonLoading(btn, false);
   }
