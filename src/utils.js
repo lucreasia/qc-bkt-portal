@@ -2,7 +2,126 @@
 // System Utilities & Sanitization Layer
 // ============================================================================
 
-import { createIcons, icons } from 'lucide';
+import {
+  createIcons,
+  AlertCircle,
+  AlertTriangle,
+  Archive,
+  ArrowRight,
+  BarChart3,
+  Building2,
+  Calendar,
+  CalendarCheck2,
+  Check,
+  CheckCheck,
+  CheckCircle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
+  Clock,
+  Cpu,
+  Download,
+  Edit2,
+  Edit3,
+  Eye,
+  FileDown,
+  FileQuestion,
+  FileSpreadsheet,
+  FileText,
+  Inbox,
+  Info,
+  KeyRound,
+  Layers,
+  LayoutGrid,
+  Loader2,
+  Lock,
+  LogOut,
+  Mail,
+  Plus,
+  PlusCircle,
+  Printer,
+  RefreshCw,
+  Save,
+  Search,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  Sliders,
+  Sparkles,
+  Table,
+  Target,
+  Trash2,
+  User,
+  UserCheck,
+  UserPlus,
+  Users,
+  X
+} from 'lucide';
+
+const APP_ICONS = {
+  AlertCircle,
+  AlertTriangle,
+  Archive,
+  ArrowRight,
+  BarChart3,
+  Building2,
+  Calendar,
+  CalendarCheck2,
+  Check,
+  CheckCheck,
+  CheckCircle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
+  Clock,
+  Cpu,
+  Download,
+  Edit2,
+  Edit3,
+  Eye,
+  FileDown,
+  FileQuestion,
+  FileSpreadsheet,
+  FileText,
+  Inbox,
+  Info,
+  KeyRound,
+  Layers,
+  LayoutGrid,
+  Loader2,
+  Lock,
+  LogOut,
+  Mail,
+  Plus,
+  PlusCircle,
+  Printer,
+  RefreshCw,
+  Save,
+  Search,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  Sliders,
+  Sparkles,
+  Table,
+  Target,
+  Trash2,
+  User,
+  UserCheck,
+  UserPlus,
+  Users,
+  X
+};
+
+export function debounce(fn, delay = 150) {
+  let timer = null;
+  return (...args) => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), delay);
+  };
+}
 
 // Safe HTML sanitizer to prevent Stored XSS
 export function esc(str) {
@@ -103,7 +222,7 @@ export function formatErrorMessage(err) {
 export function renderIcons(root = document) {
   try {
     createIcons({
-      icons,
+      icons: APP_ICONS,
       root: root instanceof HTMLElement ? root : document
     });
   } catch (err) {
@@ -117,7 +236,7 @@ if (typeof window !== 'undefined') {
     createIcons: (options = {}) => {
       try {
         createIcons({
-          icons,
+          icons: APP_ICONS,
           root: options.root || document,
           ...options
         });

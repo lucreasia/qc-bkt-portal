@@ -10,49 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- html2pdf.js for true PDF generation -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Prompt', 'Inter', 'sans-serif'],
-          }
-        }
-      }
-    }
-  </script>
-  <style>
-    body {
-      font-family: 'Prompt', 'Inter', sans-serif;
-      background-color: #f8fafc;
-      color: #1e293b;
-    }
-    @media print {
-      body * {
-        visibility: hidden;
-      }
-      #pdf-printable-area, #pdf-printable-area * {
-        visibility: visible;
-      }
-      #pdf-printable-area {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        margin: 0;
-        padding: 20px;
-        background: white;
-      }
-      .no-print {
-        display: none !important;
-      }
-    }
-  </style>
+  <!-- Build-time Tailwind CSS & Custom Print Styles -->
+  <link rel="stylesheet" href="/src/style.css">
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-sky-100 selection:text-sky-700">
 
@@ -247,10 +206,10 @@
     <!-- ------------------------------------------------------------- -->
     <!-- VIEW 3: ENTRY MODAL                                           -->
     <!-- ------------------------------------------------------------- -->
-    <div id="modal-entry" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-100 overflow-hidden my-8">
+    <div id="modal-entry" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh]">
         
-        <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
           <div>
             <div class="flex items-center gap-2">
               <span id="modal-mode-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-700 uppercase tracking-wider">
@@ -270,33 +229,35 @@
           </button>
         </div>
 
-        <form id="test-submission-form" class="p-6 space-y-6">
-          <input type="hidden" id="entry-month-key">
-          
-          <div class="bg-amber-50 border border-amber-200/80 rounded-xl p-3.5 flex items-start gap-3 text-xs text-amber-800">
-            <i data-lucide="info" class="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5"></i>
-            <div>
-              กรุณาตรวจสอบความถูกต้องของผลการทดสอบก่อนกดยืนยันบันทึก ระบบรองรับการบันทึกแยกตามระดับ (Levels) และแยกตามเครื่องตรวจวัด
+        <form id="test-submission-form" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div id="modal-entry-body" class="flex-1 overflow-y-auto overscroll-contain p-6 space-y-6">
+            <input type="hidden" id="entry-month-key">
+            
+            <div class="bg-amber-50 border border-amber-200/80 rounded-xl p-3.5 flex items-start gap-3 text-xs text-amber-800">
+              <i data-lucide="info" class="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5"></i>
+              <div>
+                กรุณาตรวจสอบความถูกต้องของผลการทดสอบก่อนกดยืนยันบันทึก ระบบรองรับการบันทึกแยกตามระดับ (Levels) และแยกตามเครื่องตรวจวัด
+              </div>
+            </div>
+
+            <!-- Dynamic Multi-Level & Multi-Machine Test Fields Container -->
+            <div id="dynamic-test-fields" class="space-y-6"></div>
+
+            <!-- Remarks -->
+            <div class="pt-2 border-t border-slate-100">
+              <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+                หมายเหตุเพิ่มเติม (ถ้ามี)
+              </label>
+              <textarea id="entry-remarks" rows="2" placeholder="ระบุข้อมูลเพิ่มเติม ปัญหาหรือข้อสังเกตเกี่ยวกับการทดสอบ..." class="w-full text-sm border border-slate-200 rounded-xl p-3 focus:ring-2 focus:ring-sky-500 focus:border-sky-500"></textarea>
+            </div>
+
+            <div id="entry-history-meta" class="hidden text-xs text-slate-500 bg-slate-50 p-3 rounded-lg border border-slate-200 flex items-center justify-between">
+              <span id="entry-submitted-at">บันทึกเมื่อ: -</span>
+              <span id="entry-submitted-by">ผู้บันทึก: -</span>
             </div>
           </div>
 
-          <!-- Dynamic Multi-Level & Multi-Machine Test Fields Container -->
-          <div id="dynamic-test-fields" class="space-y-6"></div>
-
-          <!-- Remarks -->
-          <div class="pt-2 border-t border-slate-100">
-            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              หมายเหตุเพิ่มเติม (ถ้ามี)
-            </label>
-            <textarea id="entry-remarks" rows="2" placeholder="ระบุข้อมูลเพิ่มเติม ปัญหาหรือข้อสังเกตเกี่ยวกับการทดสอบ..." class="w-full text-sm border border-slate-200 rounded-xl p-3 focus:ring-2 focus:ring-sky-500 focus:border-sky-500"></textarea>
-          </div>
-
-          <div id="entry-history-meta" class="hidden text-xs text-slate-500 bg-slate-50 p-3 rounded-lg border border-slate-200 flex items-center justify-between">
-            <span id="entry-submitted-at">บันทึกเมื่อ: -</span>
-            <span id="entry-submitted-by">ผู้บันทึก: -</span>
-          </div>
-
-          <div class="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+          <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3 flex-shrink-0">
             <button type="button" id="modal-entry-cancel-btn" class="px-4 py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 text-sm font-medium rounded-xl transition">
               ยกเลิก
             </button>
@@ -653,15 +614,15 @@
 
   <!-- ================= SYSTEM FOOTER ================= -->
   <footer class="py-6 text-center text-xs text-slate-400 space-y-1 no-print select-none">
-    <p class="font-medium text-slate-500">QC Online System V1.0</p>
+    <p class="font-medium text-slate-500">QC Online System V1.0.1</p>
     <p>@2026 LR Project</p>
   </footer>
 
   <!-- ================= MODAL: TEST CONFIG ================= -->
-  <div id="modal-test-config" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden">
+  <div id="modal-test-config" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh]">
       
-      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
         <div>
           <h3 id="modal-test-config-title" class="text-base font-bold text-slate-800">ตั้งค่าโครงสร้างแบบทดสอบ</h3>
           <p class="text-xs text-slate-500">กำหนดชื่อ รูปแบบคำตอบ Levels และตัวเลือกหลายเครื่อง</p>
@@ -671,81 +632,83 @@
         </button>
       </div>
 
-      <form id="form-test-config" class="p-6 space-y-4">
-        <input type="hidden" id="cfg-test-id">
+      <form id="form-test-config" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <div class="flex-1 overflow-y-auto overscroll-contain p-6 space-y-4">
+          <input type="hidden" id="cfg-test-id">
 
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">รหัสแบบทดสอบ (Key เช่น GLUCOSE, TEST_A)</label>
-          <input type="text" id="cfg-test-key" required placeholder="เช่น GLUCOSE" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 font-mono focus:ring-2 focus:ring-indigo-500">
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">ชื่อรายการแบบทดสอบ</label>
-          <input type="text" id="cfg-test-name" required placeholder="เช่น การตรวจวัดระดับน้ำตาล (Glucose)" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">คำอธิบายประกอบ</label>
-          <input type="text" id="cfg-test-desc" placeholder="เช่น การตรวจประเมินคุณภาพความเข้มข้น" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">รูปแบบการบันทึกผล</label>
-            <select id="cfg-test-type" class="w-full text-sm bg-white border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
-              <option value="number">ใส่เป็นตัวเลข (Numeric Value)</option>
-              <option value="select">ตัวเลือก (Select / Dropdown Choices)</option>
-              <option value="text">พิมพ์ข้อความสั้นๆ ตอบ (Short Text)</option>
-            </select>
-          </div>
-          <div id="cfg-box-unit">
-            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">หน่วยวัด (Unit)</label>
-            <input type="text" id="cfg-test-unit" placeholder="เช่น mg/dL, IU/mL" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
-          </div>
-        </div>
-
-        <div id="cfg-box-options" class="hidden space-y-1">
-          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">รายการตัวเลือก (คั่นด้วยคอมม่า ,)</label>
-          <input type="text" id="cfg-test-options" placeholder="Positive (+), Negative (-), Borderline" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
-        </div>
-
-        <!-- Advanced Settings: Multi-Level & Multi-Machine -->
-        <div class="pt-3 border-t border-slate-100 space-y-3 bg-slate-50 p-4 rounded-xl">
-          <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-            <i data-lucide="layers" class="w-3.5 h-3.5 text-indigo-600"></i>
-            <span>การตั้งค่าขั้นสูง (Levels & Machines)</span>
-          </h4>
-
-          <!-- Multi-Level Toggle -->
-          <div class="space-y-2">
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" id="cfg-enable-levels" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500">
-              <span class="text-xs font-semibold text-slate-700">เปิดใช้งานการแบ่งระดับ (Multi-Level: เช่น LV1, LV2, LV3)</span>
-            </label>
-            <div id="cfg-box-levels" class="hidden pl-6 space-y-1">
-              <label class="block text-[11px] font-medium text-slate-500">รายการ Levels (คั่นด้วยคอมม่า ,)</label>
-              <input type="text" id="cfg-levels-list" placeholder="LV1, LV2, LV3" class="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-indigo-500">
-            </div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">รหัสแบบทดสอบ (Key เช่น GLUCOSE, TEST_A)</label>
+            <input type="text" id="cfg-test-key" required placeholder="เช่น GLUCOSE" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 font-mono focus:ring-2 focus:ring-indigo-500">
           </div>
 
-          <!-- Multi-Machine Toggle -->
-          <div class="space-y-2 pt-2 border-t border-slate-200/60">
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" id="cfg-enable-machine" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500">
-              <span class="text-xs font-semibold text-slate-700">อนุญาตให้ลงผลมากกว่า 1 เครื่อง (Multi-Machine)</span>
-            </label>
-            <div id="cfg-box-machine" class="hidden pl-6 space-y-1">
-              <label class="block text-[11px] font-medium text-slate-500">จำนวนเครื่องสูงสุดที่อนุญาตให้เพิ่มได้</label>
-              <select id="cfg-max-machines" class="text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-indigo-500">
-                <option value="2">สูงสุด 2 เครื่อง</option>
-                <option value="3" selected>สูงสุด 3 เครื่อง</option>
-                <option value="5">สูงสุด 5 เครื่อง</option>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">ชื่อรายการแบบทดสอบ</label>
+            <input type="text" id="cfg-test-name" required placeholder="เช่น การตรวจวัดระดับน้ำตาล (Glucose)" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">คำอธิบายประกอบ</label>
+            <input type="text" id="cfg-test-desc" placeholder="เช่น การตรวจประเมินคุณภาพความเข้มข้น" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">รูปแบบการบันทึกผล</label>
+              <select id="cfg-test-type" class="w-full text-sm bg-white border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
+                <option value="number">ใส่เป็นตัวเลข (Numeric Value)</option>
+                <option value="select">ตัวเลือก (Select / Dropdown Choices)</option>
+                <option value="text">พิมพ์ข้อความสั้นๆ ตอบ (Short Text)</option>
               </select>
             </div>
+            <div id="cfg-box-unit">
+              <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">หน่วยวัด (Unit)</label>
+              <input type="text" id="cfg-test-unit" placeholder="เช่น mg/dL, IU/mL" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
+            </div>
+          </div>
+
+          <div id="cfg-box-options" class="hidden space-y-1">
+            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">รายการตัวเลือก (คั่นด้วยคอมม่า ,)</label>
+            <input type="text" id="cfg-test-options" placeholder="Positive (+), Negative (-), Borderline" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
+          </div>
+
+          <!-- Advanced Settings: Multi-Level & Multi-Machine -->
+          <div class="pt-3 border-t border-slate-100 space-y-3 bg-slate-50 p-4 rounded-xl">
+            <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+              <i data-lucide="layers" class="w-3.5 h-3.5 text-indigo-600"></i>
+              <span>การตั้งค่าขั้นสูง (Levels & Machines)</span>
+            </h4>
+
+            <!-- Multi-Level Toggle -->
+            <div class="space-y-2">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="cfg-enable-levels" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500">
+                <span class="text-xs font-semibold text-slate-700">เปิดใช้งานการแบ่งระดับ (Multi-Level: เช่น LV1, LV2, LV3)</span>
+              </label>
+              <div id="cfg-box-levels" class="hidden pl-6 space-y-1">
+                <label class="block text-[11px] font-medium text-slate-500">รายการ Levels (คั่นด้วยคอมม่า ,)</label>
+                <input type="text" id="cfg-levels-list" placeholder="LV1, LV2, LV3" class="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-indigo-500">
+              </div>
+            </div>
+
+            <!-- Multi-Machine Toggle -->
+            <div class="space-y-2 pt-2 border-t border-slate-200/60">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="cfg-enable-machine" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500">
+                <span class="text-xs font-semibold text-slate-700">อนุญาตให้ลงผลมากกว่า 1 เครื่อง (Multi-Machine)</span>
+              </label>
+              <div id="cfg-box-machine" class="hidden pl-6 space-y-1">
+                <label class="block text-[11px] font-medium text-slate-500">จำนวนเครื่องสูงสุดที่อนุญาตให้เพิ่มได้</label>
+                <select id="cfg-max-machines" class="text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 focus:ring-2 focus:ring-indigo-500">
+                  <option value="2">สูงสุด 2 เครื่อง</option>
+                  <option value="3" selected>สูงสุด 3 เครื่อง</option>
+                  <option value="5">สูงสุด 5 เครื่อง</option>
+                </select>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+        <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3 flex-shrink-0">
           <button type="button" id="modal-test-config-cancel-btn" class="px-4 py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 text-sm font-medium rounded-xl transition">
             ยกเลิก
           </button>
@@ -760,10 +723,10 @@
   </div>
 
   <!-- ================= MODAL: CREATE USER ================= -->
-  <div id="modal-user-create" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden">
+  <div id="modal-user-create" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh]">
       
-      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
         <div>
           <h3 class="text-base font-bold text-slate-800">สร้างบัญชีผู้ใช้งานใหม่</h3>
           <p class="text-xs text-slate-500">กรอกข้อมูลหน่วยงานและรหัสผ่านเริ่มต้น</p>
@@ -773,48 +736,50 @@
         </button>
       </div>
 
-      <form id="form-user-create" class="p-6 space-y-4">
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">รหัสผู้ใช้งานหรืออีเมล</label>
-          <input type="text" id="new-user-email" required placeholder="รหัส@bkt.com หรือพิมพ์เฉพาะรหัส" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
-          <p class="text-[11px] text-slate-400 mt-0.5">ระบบจะเติม @bkt.com ให้อัตโนมัติหากพิมพ์เฉพาะรหัส</p>
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">รหัสผ่านเริ่มต้น (Password)</label>
-          <input type="password" id="new-user-password" required minlength="6" placeholder="อย่างน้อย 6 ตัวอักษร" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">ชื่อหน่วยงาน / ศูนย์ทดสอบ</label>
-          <input type="text" id="new-user-name" required placeholder="เช่น ศูนย์ทดสอบสาขา 3 (โรงพยาบาลศูนย์)" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
+      <form id="form-user-create" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <div class="flex-1 overflow-y-auto overscroll-contain p-6 space-y-4">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">รหัสสมาชิก (Code)</label>
-            <input type="text" id="new-user-code" placeholder="เช่น LAB-003" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 font-mono focus:ring-2 focus:ring-indigo-500">
+            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">รหัสผู้ใช้งานหรืออีเมล</label>
+            <input type="text" id="new-user-email" required placeholder="รหัส@bkt.com หรือพิมพ์เฉพาะรหัส" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
+            <p class="text-[11px] text-slate-400 mt-0.5">ระบบจะเติม @bkt.com ให้อัตโนมัติหากพิมพ์เฉพาะรหัส</p>
           </div>
+
           <div>
-            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">สิทธิ์การใช้งาน</label>
-            <select id="new-user-role" class="w-full text-sm bg-white border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
-              <option value="user">ผู้ใช้งานทั่วไป (บันทึกผล)</option>
-              <option value="admin">ผู้ดูแลระบบ (Admin)</option>
-            </select>
+            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">รหัสผ่านเริ่มต้น (Password)</label>
+            <input type="password" id="new-user-password" required minlength="6" placeholder="อย่างน้อย 6 ตัวอักษร" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">ชื่อหน่วยงาน / ศูนย์ทดสอบ</label>
+            <input type="text" id="new-user-name" required placeholder="เช่น ศูนย์ทดสอบสาขา 3 (โรงพยาบาลศูนย์)" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">รหัสสมาชิก (Code)</label>
+              <input type="text" id="new-user-code" placeholder="เช่น LAB-003" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 font-mono focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">สิทธิ์การใช้งาน</label>
+              <select id="new-user-role" class="w-full text-sm bg-white border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
+                <option value="user">ผู้ใช้งานทั่วไป (บันทึกผล)</option>
+                <option value="admin">ผู้ดูแลระบบ (Admin)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">แผนก / สังกัด</label>
+            <input type="text" id="new-user-department" placeholder="เช่น แผนกพยาธิวิทยาคลินิก" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">ชื่อผู้ประสานงาน / ผู้รับผิดชอบ</label>
+            <input type="text" id="new-user-contact" placeholder="เช่น เภสัชกร / นักเทคนิคการแพทย์ประจำศูนย์" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
           </div>
         </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">แผนก / สังกัด</label>
-          <input type="text" id="new-user-department" placeholder="เช่น แผนกพยาธิวิทยาคลินิก" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">ชื่อผู้ประสานงาน / ผู้รับผิดชอบ</label>
-          <input type="text" id="new-user-contact" placeholder="เช่น เภสัชกร / นักเทคนิคการแพทย์ประจำศูนย์" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
-        </div>
-
-        <div class="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+        <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3 flex-shrink-0">
           <button type="button" id="modal-user-cancel-btn" class="px-4 py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 text-sm font-medium rounded-xl transition">
             ยกเลิก
           </button>
@@ -829,10 +794,10 @@
   </div>
 
   <!-- ================= MODAL: PDF EXPORT (With Answer Keys) ================= -->
-  <div id="modal-pdf" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden my-6">
+  <div id="modal-pdf" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
       
-      <div class="px-6 py-3.5 bg-slate-900 text-white flex items-center justify-between no-print">
+      <div class="px-6 py-3.5 bg-slate-900 text-white flex items-center justify-between no-print flex-shrink-0">
         <div class="flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
           <h3 class="text-sm font-bold">รายงานผลการทดสอบและเฉลยเกณฑ์มาตรฐาน (Evaluation & Answer Key Report)</h3>
@@ -852,7 +817,7 @@
         </div>
       </div>
 
-      <div class="p-8 sm:p-12 bg-slate-100 max-h-[80vh] overflow-y-auto">
+      <div class="p-8 sm:p-12 bg-slate-100 flex-1 overflow-y-auto overscroll-contain">
         <div id="pdf-printable-area" class="bg-white p-8 sm:p-10 rounded-xl shadow-md border border-slate-200 text-slate-800 space-y-6 max-w-3xl mx-auto">
           
           <div class="border-b-2 border-slate-800 pb-5 flex justify-between items-start">

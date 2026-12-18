@@ -1,29 +1,36 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { 
-      return request.auth != null; 
+    function signedIn() {
+      return request.auth != null && request.auth.token.email != null;
     }
-    
+
+    function emailPrefix() {
+      return request.auth.token.email.split('@')[0];
+    }
+
     function isAdmin() {
       return signedIn() &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
-    
-    function ownKey(key) {
-      return key.matches('^' + request.auth.token.email.split('@')[0] + '_.*');
+
+    // เวลาปัจจุบันตามเขตเวลาประเทศไทย (UTC+7)
+    function isCurrentThaiMonth(data) {
+      let thNow = request.time + duration.value(7, 'h');
+      return data.year == thNow.year() && data.monthIndex == (thNow.month() - 1);
     }
-    
-    function ownUser(userData) {
-      return userData.username == request.auth.token.email.split('@')[0];
+
+    function validOwnSubmissionKey(key, data) {
+      return data.username == emailPrefix() &&
+        key == (emailPrefix() + '_' + string(data.year) + '_' + string(data.monthIndex));
     }
 
     // 1. Users collection
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow create: if isAdmin() || (request.auth.uid == uid && request.resource.data.role == 'user');
+      allow create: if isAdmin() || (signedIn() && request.auth.uid == uid && request.resource.data.role == 'user');
       allow update: if isAdmin() ||
-        (request.auth.uid == uid && request.resource.data.role == resource.data.role);
+        (signedIn() && request.auth.uid == uid && request.resource.data.role == resource.data.role);
       allow delete: if isAdmin();
     }
 
@@ -33,7 +40,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // 3. Public lot information (Lot number, status, announce date)
+    // 3. Public lot information (Lot number, status)
     match /lot_public/{id} {
       allow read: if signedIn();
       allow write: if isAdmin();
@@ -44,18 +51,28 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // 5. Test submissions
+    // 5. Test submissions (Users: read own, write own ONLY in current Thai month; Admin: full access)
     match /submissions/{key} {
-      allow read: if isAdmin() || (signedIn() && (ownKey(key) || ownUser(resource.data)));
-      allow create: if isAdmin() || (signedIn() && ownKey(key) && ownUser(request.resource.data));
-      allow update: if isAdmin() || (signedIn() && ownKey(key) && ownUser(request.resource.data));
+      allow get: if isAdmin() ||
+        (signedIn() && (
+          (resource != null && resource.data.username == emailPrefix()) ||
+          (resource == null && key.split('_').size() == 3 && key.split('_')[0] == emailPrefix())
+        ));
+      allow list: if isAdmin() ||
+        (signedIn() && resource.data.username == emailPrefix());
+      allow create, update: if isAdmin() ||
+        (signedIn() &&
+         validOwnSubmissionKey(key, request.resource.data) &&
+         isCurrentThaiMonth(request.resource.data));
       allow delete: if isAdmin();
     }
 
-    // 6. Audit logs
+    // 6. Audit logs (Immutable; actor UID must match authenticated caller)
     match /audit_logs/{id} {
       allow read: if isAdmin();
-      allow create: if signedIn();
+      allow create: if signedIn() &&
+        request.resource.data.actor.uid == request.auth.uid &&
+        (isAdmin() || request.resource.data.actor.role != 'admin');
       allow update, delete: if false;
     }
   }

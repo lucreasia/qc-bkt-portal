@@ -75,11 +75,14 @@ export async function renderUserDashboard() {
   }
   const selectedYear = parseInt(yearSelect?.value, 10) || new Date().getFullYear();
 
-  // User-scoped submissions retrieval (Optimized & Secure)
+  // User-scoped submissions retrieval (Parallel & Cached)
   const userKey = currentUser.username || currentUser.email?.split('@')[0];
-  const submissions = await apiGetSubmissions(false, currentUser.role === 'admin' ? null : userKey);
-  const testConfigs = await apiGetTestConfigs();
-  cachedUserLots = await apiGetMonthlyLots(false);
+  const [submissions, testConfigs, lotsMap] = await Promise.all([
+    apiGetSubmissions(false, currentUser.role === 'admin' ? null : userKey),
+    apiGetTestConfigs(),
+    apiGetMonthlyLots(false)
+  ]);
+  cachedUserLots = lotsMap;
 
   const today = new Date();
   const realYear = today.getFullYear();
@@ -385,11 +388,15 @@ export async function openEntryModal(username, year, monthIndex, isReadOnly = fa
   const monthKey = `${username}_${year}_${monthIndex}`;
   const lotKey = `${year}_${monthIndex}`;
 
-  const submissions = await apiGetSubmissions(false, currentUser?.role === 'admin' ? null : username);
+  const [submissions, testConfigs, lotsMap] = await Promise.all([
+    apiGetSubmissions(false, currentUser?.role === 'admin' ? null : username),
+    apiGetTestConfigs(),
+    apiGetMonthlyLots(currentUser?.role === 'admin')
+  ]);
   const existing = submissions[monthKey];
   currentEditingSubmission = existing;
-  currentModalTestConfigs = await apiGetTestConfigs();
-  cachedUserLots = await apiGetMonthlyLots(currentUser?.role === 'admin');
+  currentModalTestConfigs = testConfigs;
+  cachedUserLots = lotsMap;
   const lotInfo = cachedUserLots[lotKey];
 
   document.getElementById('entry-month-key').value = monthKey;
@@ -428,6 +435,8 @@ export async function openEntryModal(username, year, monthIndex, isReadOnly = fa
   remarksInput.disabled = isReadOnly;
 
   document.getElementById('modal-entry').classList.remove('hidden');
+  const bodyEl = document.getElementById('modal-entry-body');
+  if (bodyEl) bodyEl.scrollTop = 0;
   renderIcons(document.getElementById('modal-entry'));
 }
 
@@ -520,12 +529,12 @@ function renderMachinesForTest(test, isReadOnly) {
           </button>
         ` : ''}
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-${Math.min(levels.length, 3)} gap-3" id="levels-row-${test.id}-${m}"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-${Math.min(levels.length, 3)} gap-3" data-levels-row="1"></div>
     `;
 
-    const levelsRow = machineBox.querySelector(`#levels-row-${test.id}-${m}`);
-    levels.forEach(lv => {
-      const fieldId = `input_${test.id}_m${m}_${lv}`;
+    const levelsRow = machineBox.querySelector('[data-levels-row="1"]');
+    levels.forEach((lv, lvIdx) => {
+      const fieldId = `input_${test.id}_m${m}_lv${lvIdx}`;
       const savedVal = machineRes[lv] || '';
       const lvCol = document.createElement('div');
       lvCol.className = 'space-y-1';
@@ -611,8 +620,8 @@ export async function handleSaveSubmission(event, onSavedCallback) {
       for (let m = 1; m <= count; m++) {
         const machineName = `เครื่องที่ ${m}`;
         const mObj = {};
-        levels.forEach(lv => {
-          const field = document.getElementById(`input_${test.id}_m${m}_${lv}`);
+        levels.forEach((lv, lvIdx) => {
+          const field = document.getElementById(`input_${test.id}_m${m}_lv${lvIdx}`);
           mObj[lv] = field ? field.value.trim() : '';
         });
         testObj[machineName] = mObj;

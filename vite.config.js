@@ -8,8 +8,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
-          lucide: ['lucide']
+          firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore']
         }
       }
     }

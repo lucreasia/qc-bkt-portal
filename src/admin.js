@@ -25,6 +25,7 @@ import {
 } from './utils.js';
 
 import { logAuditEvent } from './audit.js';
+import { getCurrentUserState } from './auth.js';
 
 let cachedUsersList = [];
 let cachedAdminMonthlyLots = {};
@@ -299,24 +300,29 @@ export async function handleSaveTestConfig(event, callbacks = {}) {
   const maxMachines = parseInt(document.getElementById('cfg-max-machines').value, 10) || 3;
 
   const id = testId || `test_${Date.now()}`;
-  const config = {
-    id,
-    key,
-    name,
-    description: desc,
-    type,
-    options,
-    unit,
-    enableLevels,
-    levels,
-    enableMultiMachine,
-    maxMachines,
-    order: Date.now()
-  };
 
   setButtonLoading(saveBtn, true, 'กำลังบันทึกโครงสร้าง...');
 
   try {
+    const existingTests = await apiGetTestConfigs();
+    const existingItem = testId ? existingTests.find(t => t.id === testId) : null;
+    const orderValue = existingItem?.order ?? Date.now();
+
+    const config = {
+      id,
+      key,
+      name,
+      description: desc,
+      type,
+      options,
+      unit,
+      enableLevels,
+      levels,
+      enableMultiMachine,
+      maxMachines,
+      order: orderValue
+    };
+
     await apiSaveTestConfig(config);
     showToast(`บันทึกโครงสร้างแบบทดสอบ ${name} เรียบร้อยแล้ว`);
     logAuditEvent(
@@ -344,9 +350,12 @@ export async function renderAdminLotAnswersConfig() {
   const y = parseInt(document.getElementById('lot-select-year')?.value, 10) || 2026;
   const lotKey = `${y}_${m}`;
 
-  cachedAdminMonthlyLots = await apiGetMonthlyLots(true);
+  const [lotsMap, testConfigs] = await Promise.all([
+    apiGetMonthlyLots(true),
+    apiGetTestConfigs()
+  ]);
+  cachedAdminMonthlyLots = lotsMap;
   const currentLot = cachedAdminMonthlyLots[lotKey] || {};
-  const testConfigs = await apiGetTestConfigs();
 
   const lotNumInput = document.getElementById('lot-input-number');
   const remarksInput = document.getElementById('lot-input-remarks');
@@ -372,11 +381,11 @@ export async function renderAdminLotAnswersConfig() {
           ${t.type === 'number' ? `ตัวเลข (${esc(t.unit || '-')})` : t.type === 'select' ? 'ตัวเลือก' : 'ข้อความ'}
         </span>
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-${Math.min(levels.length, 3)} gap-3" id="lot-levels-box-${esc(t.id)}"></div>
+      <div class="grid grid-cols-1 md:grid-cols-${Math.min(levels.length, 3)} gap-3" data-lot-levels="1"></div>
     `;
 
-    const levelsBox = card.querySelector(`#lot-levels-box-${t.id}`);
-    levels.forEach(lv => {
+    const levelsBox = card.querySelector('[data-lot-levels="1"]');
+    levels.forEach((lv, lvIdx) => {
       const savedAns = currentLot.answers?.[t.id]?.[lv] || {};
       const lvDiv = document.createElement('div');
       lvDiv.className = 'p-3 rounded-lg bg-white border border-slate-200 space-y-2';
@@ -387,11 +396,11 @@ export async function renderAdminLotAnswersConfig() {
           <div class="grid grid-cols-2 gap-2">
             <div>
               <span class="text-[10px] text-slate-500 block">ช่วงต่ำสุด (Min)</span>
-              <input type="number" step="any" id="ans_${esc(t.id)}_${esc(lv)}_min" value="${esc(savedAns.min || '')}" placeholder="Min" class="w-full text-xs border border-slate-200 rounded-lg p-1.5 focus:ring-2 focus:ring-indigo-500">
+              <input type="number" step="any" id="ans_${esc(t.id)}_lv${lvIdx}_min" value="${esc(savedAns.min || '')}" placeholder="Min" class="w-full text-xs border border-slate-200 rounded-lg p-1.5 focus:ring-2 focus:ring-indigo-500">
             </div>
             <div>
               <span class="text-[10px] text-slate-500 block">ช่วงสูงสุด (Max)</span>
-              <input type="number" step="any" id="ans_${esc(t.id)}_${esc(lv)}_max" value="${esc(savedAns.max || '')}" placeholder="Max" class="w-full text-xs border border-slate-200 rounded-lg p-1.5 focus:ring-2 focus:ring-indigo-500">
+              <input type="number" step="any" id="ans_${esc(t.id)}_lv${lvIdx}_max" value="${esc(savedAns.max || '')}" placeholder="Max" class="w-full text-xs border border-slate-200 rounded-lg p-1.5 focus:ring-2 focus:ring-indigo-500">
             </div>
           </div>
         `;
@@ -400,7 +409,7 @@ export async function renderAdminLotAnswersConfig() {
         lvDiv.innerHTML = `
           <label class="block text-xs font-bold text-indigo-700">${esc(lv)}</label>
           <span class="text-[10px] text-slate-500 block">คำตอบที่ถูกต้อง (Expected)</span>
-          <select id="ans_${esc(t.id)}_${esc(lv)}_expected" class="w-full text-xs bg-white border border-slate-200 rounded-lg p-1.5 focus:ring-2 focus:ring-indigo-500">
+          <select id="ans_${esc(t.id)}_lv${lvIdx}_expected" class="w-full text-xs bg-white border border-slate-200 rounded-lg p-1.5 focus:ring-2 focus:ring-indigo-500">
             <option value="">-- เลือกคำตอบเฉลย --</option>
             ${optionsHtml}
           </select>
@@ -409,7 +418,7 @@ export async function renderAdminLotAnswersConfig() {
         lvDiv.innerHTML = `
           <label class="block text-xs font-bold text-indigo-700">${esc(lv)}</label>
           <span class="text-[10px] text-slate-500 block">คำตอบที่ถูกต้อง (Expected)</span>
-          <input type="text" id="ans_${esc(t.id)}_${esc(lv)}_expected" value="${esc(savedAns.expected || '')}" placeholder="พิมพ์คำตอบเฉลย" class="w-full text-xs border border-slate-200 rounded-lg p-1.5 focus:ring-2 focus:ring-indigo-500">
+          <input type="text" id="ans_${esc(t.id)}_lv${lvIdx}_expected" value="${esc(savedAns.expected || '')}" placeholder="พิมพ์คำตอบเฉลย" class="w-full text-xs border border-slate-200 rounded-lg p-1.5 focus:ring-2 focus:ring-indigo-500">
         `;
       }
       levelsBox.appendChild(lvDiv);
@@ -436,13 +445,13 @@ export async function handleSaveLotAnswers(onSavedCallback) {
     testConfigs.forEach(t => {
       const levels = t.enableLevels && t.levels?.length > 0 ? t.levels : ['Result'];
       const tAns = {};
-      levels.forEach(lv => {
+      levels.forEach((lv, lvIdx) => {
         if (t.type === 'number') {
-          const minVal = document.getElementById(`ans_${t.id}_${lv}_min`)?.value.trim() || '';
-          const maxVal = document.getElementById(`ans_${t.id}_${lv}_max`)?.value.trim() || '';
+          const minVal = document.getElementById(`ans_${t.id}_lv${lvIdx}_min`)?.value.trim() || '';
+          const maxVal = document.getElementById(`ans_${t.id}_lv${lvIdx}_max`)?.value.trim() || '';
           tAns[lv] = { min: minVal, max: maxVal };
         } else {
-          const expVal = document.getElementById(`ans_${t.id}_${lv}_expected`)?.value.trim() || '';
+          const expVal = document.getElementById(`ans_${t.id}_lv${lvIdx}_expected`)?.value.trim() || '';
           tAns[lv] = { expected: expVal };
         }
       });
@@ -521,47 +530,62 @@ export async function renderAdminUsersTable(callbacks = {}) {
     const actWrap = document.createElement('div');
     actWrap.className = 'flex items-center justify-center gap-2';
 
-    const toggleRoleBtn = document.createElement('button');
-    toggleRoleBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-lg border transition ' + 
-      (isAdmin ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100');
-    toggleRoleBtn.textContent = isAdmin ? 'เปลี่ยนเป็น ผู้ใช้งาน' : 'แต่งตั้งเป็น Admin';
-    toggleRoleBtn.onclick = async () => {
-      const newRole = isAdmin ? 'user' : 'admin';
-      if (confirm(`ต้องการเปลี่ยนสิทธิ์ของ "${u.name}" เป็น "${newRole}" หรือไม่?`)) {
-        await apiUpdateUser(u.uid, { role: newRole });
-        showToast('อัปเดตสิทธิ์การใช้งานเรียบร้อยแล้ว');
-        logAuditEvent(
-          'USER_ROLE_CHANGE',
-          'USER',
-          u.username || u.email,
-          `เปลี่ยนสิทธิ์ของ ${u.name} เป็น ${newRole === 'admin' ? 'ผู้ดูแลระบบ (Admin)' : 'ผู้ใช้งานทั่วไป'}`
-        );
-        renderAdminUsersTable(callbacks);
-      }
-    };
+    const currentUser = getCurrentUserState();
+    const isSelf = Boolean(
+      currentUser &&
+      (u.uid === currentUser.uid ||
+        (u.email && currentUser.email && u.email.toLowerCase() === currentUser.email.toLowerCase()))
+    );
 
-    const delUserBtn = document.createElement('button');
-    delUserBtn.className = 'p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition';
-    delUserBtn.title = 'ลบผู้ใช้งานนี้';
-    delUserBtn.innerHTML = '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i>';
-    delUserBtn.onclick = async () => {
-      if (confirm(`คุณต้องการลบผู้ใช้งาน "${u.name}" (${u.email}) ออกจากระบบหรือไม่?`)) {
-        await apiDeleteUser(u.uid);
-        showToast('ลบผู้ใช้งานเรียบร้อยแล้ว');
-        logAuditEvent(
-          'USER_DELETE',
-          'USER',
-          u.username || u.email,
-          `ลบบัญชีผู้ใช้งาน ${u.name} (${u.email}) ออกจากระบบ`
-        );
-        renderAdminUsersTable(callbacks);
-        loadAdminUsersDropdown();
-        if (callbacks.renderResults) callbacks.renderResults();
-      }
-    };
+    if (isSelf) {
+      const selfBadge = document.createElement('span');
+      selfBadge.className = 'px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-100 text-slate-500 border border-slate-200 select-none';
+      selfBadge.textContent = 'บัญชีที่กำลังใช้งาน';
+      actWrap.appendChild(selfBadge);
+    } else {
+      const toggleRoleBtn = document.createElement('button');
+      toggleRoleBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-lg border transition ' + 
+        (isAdmin ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100');
+      toggleRoleBtn.textContent = isAdmin ? 'เปลี่ยนเป็น ผู้ใช้งาน' : 'แต่งตั้งเป็น Admin';
+      toggleRoleBtn.onclick = async () => {
+        const newRole = isAdmin ? 'user' : 'admin';
+        if (confirm(`ต้องการเปลี่ยนสิทธิ์ของ "${u.name}" เป็น "${newRole}" หรือไม่?`)) {
+          await apiUpdateUser(u.uid, { role: newRole });
+          showToast('อัปเดตสิทธิ์การใช้งานเรียบร้อยแล้ว');
+          logAuditEvent(
+            'USER_ROLE_CHANGE',
+            'USER',
+            u.username || u.email,
+            `เปลี่ยนสิทธิ์ของ ${u.name} เป็น ${newRole === 'admin' ? 'ผู้ดูแลระบบ (Admin)' : 'ผู้ใช้งานทั่วไป'}`
+          );
+          renderAdminUsersTable(callbacks);
+        }
+      };
 
-    actWrap.appendChild(toggleRoleBtn);
-    actWrap.appendChild(delUserBtn);
+      const delUserBtn = document.createElement('button');
+      delUserBtn.className = 'p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition';
+      delUserBtn.title = 'ลบผู้ใช้งานนี้';
+      delUserBtn.innerHTML = '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i>';
+      delUserBtn.onclick = async () => {
+        if (confirm(`คุณต้องการลบผู้ใช้งาน "${u.name}" (${u.email}) ออกจากระบบหรือไม่?`)) {
+          await apiDeleteUser(u.uid);
+          showToast('ลบผู้ใช้งานเรียบร้อยแล้ว');
+          logAuditEvent(
+            'USER_DELETE',
+            'USER',
+            u.username || u.email,
+            `ลบบัญชีผู้ใช้งาน ${u.name} (${u.email}) ออกจากระบบ`
+          );
+          renderAdminUsersTable(callbacks);
+          loadAdminUsersDropdown();
+          if (callbacks.renderResults) callbacks.renderResults();
+        }
+      };
+
+      actWrap.appendChild(toggleRoleBtn);
+      actWrap.appendChild(delUserBtn);
+    }
+
     actTd.appendChild(actWrap);
     tr.appendChild(actTd);
 

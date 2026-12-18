@@ -14,7 +14,9 @@ import {
   esc,
   MONTH_NAMES,
   showToast,
-  renderIcons
+  formatErrorMessage,
+  renderIcons,
+  setButtonLoading
 } from './utils.js';
 
 import { logAuditEvent } from './audit.js';
@@ -33,8 +35,10 @@ export async function renderSubmissionMatrix(onViewSubmission) {
   const selectedYear = parseInt(yearSelect?.value || new Date().getFullYear(), 10);
   const filterVal = statusFilter?.value || 'ALL';
 
-  const users = await apiGetUsers();
-  const submissions = await apiGetSubmissions();
+  const [users, submissions] = await Promise.all([
+    apiGetUsers(),
+    apiGetSubmissions()
+  ]);
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonthIdx = now.getMonth();
@@ -98,6 +102,7 @@ export async function renderSubmissionMatrix(onViewSubmission) {
     return;
   }
 
+  const matrixFrag = document.createDocumentFragment();
   displayUsers.forEach(u => {
     const tr = document.createElement('tr');
     tr.className = 'hover:bg-slate-50/70 transition';
@@ -166,8 +171,9 @@ export async function renderSubmissionMatrix(onViewSubmission) {
       </td>
     `;
 
-    tbody.appendChild(tr);
+    matrixFrag.appendChild(tr);
   });
+  tbody.appendChild(matrixFrag);
 
   tbody.querySelectorAll('.matrix-cell-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -192,10 +198,13 @@ export async function renderAdminResultsTable(onOpenEntry) {
   const yearFilter = parseInt(document.getElementById('admin-filter-year')?.value, 10) || 2026;
   const monthFilter = document.getElementById('admin-filter-month')?.value || 'ALL';
 
-  const submissions = await apiGetSubmissions();
-  const testConfigs = await apiGetTestConfigs();
-  const users = await apiGetUsers();
-  cachedMonthlyLots = await apiGetMonthlyLots(true);
+  const [submissions, testConfigs, users, lotsMap] = await Promise.all([
+    apiGetSubmissions(),
+    apiGetTestConfigs(),
+    apiGetUsers(),
+    apiGetMonthlyLots(true)
+  ]);
+  cachedMonthlyLots = lotsMap;
 
   const thead = document.getElementById('admin-table-header');
   if (thead) {
@@ -219,6 +228,7 @@ export async function renderAdminResultsTable(onOpenEntry) {
   const tbody = document.getElementById('admin-results-table-body');
   if (!tbody) return;
   tbody.innerHTML = '';
+  const resultsFrag = document.createDocumentFragment();
   let matchCount = 0;
 
   targetMonths.forEach(m => {
@@ -359,9 +369,10 @@ export async function renderAdminResultsTable(onOpenEntry) {
         tr.appendChild(actionTd);
       }
 
-      tbody.appendChild(tr);
+      resultsFrag.appendChild(tr);
     });
   });
+  tbody.appendChild(resultsFrag);
 
   const countText = document.getElementById('admin-results-count-text');
   if (countText) countText.textContent = `แสดงผล ${matchCount} รายการที่บันทึกแล้ว`;
@@ -378,10 +389,13 @@ export async function exportAdminResultsCsv() {
 
   showToast('กำลังเตรียมข้อมูลสำหรับส่งออก Excel/CSV...');
 
-  const submissions = await apiGetSubmissions();
-  const testConfigs = await apiGetTestConfigs();
-  const users = await apiGetUsers();
-  cachedMonthlyLots = await apiGetMonthlyLots(true);
+  const [submissions, testConfigs, users, lotsMap] = await Promise.all([
+    apiGetSubmissions(),
+    apiGetTestConfigs(),
+    apiGetUsers(),
+    apiGetMonthlyLots(true)
+  ]);
+  cachedMonthlyLots = lotsMap;
 
   let targetUsers = [];
   if (userFilter === 'ALL') {
@@ -416,8 +430,14 @@ export async function exportAdminResultsCsv() {
 
   function csvEscape(field) {
     if (field === null || field === undefined) return '""';
-    const str = String(field).replace(/"/g, '""');
-    return `"${str}"`;
+    let str = String(field);
+    const trimmed = str.trimStart();
+    if (/^[=+\-@]/.test(trimmed) && !/^[+-]?\d+(\.\d+)?$/.test(trimmed)) {
+      str = `'${str}`;
+    } else if (/^[\t\r]/.test(str)) {
+      str = `'${str}`;
+    }
+    return `"${str.replace(/"/g, '""')}"`;
   }
 
   const rows = [];
@@ -567,12 +587,14 @@ export async function openPdfModal(targetUser = 'ALL') {
   const targetMonth = monthFilter === 'ALL' ? (new Date().getMonth()) : parseInt(monthFilter, 10);
 
   const lotKey = `${year}_${targetMonth}`;
-  cachedMonthlyLots = await apiGetMonthlyLots(true);
+  const [lotsMap, submissions, testConfigs, users] = await Promise.all([
+    apiGetMonthlyLots(true),
+    apiGetSubmissions(),
+    apiGetTestConfigs(),
+    apiGetUsers()
+  ]);
+  cachedMonthlyLots = lotsMap;
   const currentLot = cachedMonthlyLots[lotKey] || {};
-
-  const submissions = await apiGetSubmissions();
-  const testConfigs = await apiGetTestConfigs();
-  const users = await apiGetUsers();
 
   document.getElementById('pdf-doc-number').textContent = `EQA-${year}-${Math.floor(1000 + Math.random() * 9000)}`;
   
@@ -595,6 +617,7 @@ export async function openPdfModal(targetUser = 'ALL') {
   const tbody = document.getElementById('pdf-table-body');
   if (!tbody) return;
   tbody.innerHTML = '';
+  const pdfFrag = document.createDocumentFragment();
   const usersToExport = (targetUser === 'ALL') ? users.map(u => u.username || u.email?.split('@')[0]) : [targetUser];
 
   usersToExport.forEach(uKey => {
@@ -615,7 +638,7 @@ export async function openPdfModal(targetUser = 'ALL') {
           <td class="p-2 border-r border-slate-200 text-center text-slate-400 font-mono">-</td>
           <td class="p-2 text-center text-amber-600 font-semibold text-[11px]">ยังไม่ส่งผล</td>
         `;
-        tbody.appendChild(tr);
+        pdfFrag.appendChild(tr);
         return;
       }
 
@@ -655,11 +678,12 @@ export async function openPdfModal(targetUser = 'ALL') {
             <td class="p-2 border-r border-slate-200 text-center font-mono font-semibold text-indigo-900 bg-indigo-50/40">${rangeText}</td>
             <td class="p-2 text-center text-[11px]">${evalText}</td>
           `;
-          tbody.appendChild(tr);
+          pdfFrag.appendChild(tr);
         });
       });
     });
   });
+  tbody.appendChild(pdfFrag);
 
   document.getElementById('modal-pdf')?.classList.remove('hidden');
   renderIcons(document.getElementById('modal-pdf'));
@@ -669,7 +693,34 @@ export function closePdfModal() {
   document.getElementById('modal-pdf')?.classList.add('hidden');
 }
 
-export function downloadRealPdf() {
+const HTML2PDF_CDN_URL = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+const HTML2PDF_SRI = 'sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==';
+let html2pdfLoadPromise = null;
+
+function ensureHtml2PdfLoaded() {
+  if (typeof window !== 'undefined' && window.html2pdf) {
+    return Promise.resolve(window.html2pdf);
+  }
+  if (html2pdfLoadPromise) return html2pdfLoadPromise;
+
+  html2pdfLoadPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = HTML2PDF_CDN_URL;
+    script.integrity = HTML2PDF_SRI;
+    script.crossOrigin = 'anonymous';
+    script.referrerPolicy = 'no-referrer';
+    script.onload = () => resolve(window.html2pdf);
+    script.onerror = () => {
+      html2pdfLoadPromise = null;
+      reject(new Error('ไม่สามารถโหลดโมดูลสร้างไฟล์ PDF ได้'));
+    };
+    document.head.appendChild(script);
+  });
+  return html2pdfLoadPromise;
+}
+
+export async function downloadRealPdf() {
+  const btn = document.getElementById('pdf-download-file-btn');
   const element = document.getElementById('pdf-printable-area');
   const opt = {
     margin: [10, 10, 10, 10],
@@ -679,9 +730,13 @@ export function downloadRealPdf() {
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
   };
 
+  setButtonLoading(btn, true, 'กำลังสร้าง PDF...');
   showToast('กำลังประมวลผลไฟล์รายงาน PDF คุณภาพสูงพร้อมเฉลย...');
-  if (window.html2pdf) {
-    window.html2pdf().set(opt).from(element).save().then(() => {
+
+  try {
+    const html2pdfFn = await ensureHtml2PdfLoaded();
+    if (html2pdfFn) {
+      await html2pdfFn().set(opt).from(element).save();
       showToast('ดาวน์โหลดไฟล์ PDF เรียบร้อยแล้ว');
       logAuditEvent(
         'REPORT_EXPORT_PDF',
@@ -689,8 +744,13 @@ export function downloadRealPdf() {
         'PDF_Report',
         'ส่งออกเอกสารรายงานผลประเมิน EQA ในรูปแบบไฟล์ PDF'
       );
-    });
-  } else {
+    } else {
+      window.print();
+    }
+  } catch (err) {
+    showToast(`โหลดตัวสร้าง PDF ไม่สำเร็จ กำลังสลับเป็นการพิมพ์แทน (${formatErrorMessage(err)})`, 'error');
     window.print();
+  } finally {
+    setButtonLoading(btn, false);
   }
 }

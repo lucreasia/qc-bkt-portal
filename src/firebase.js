@@ -208,6 +208,7 @@ export async function apiLogin(userInput, password) {
 }
 
 export async function apiLogout() {
+  apiInvalidateCache();
   if (isFirebaseConfigured && auth) {
     try {
       await signOut(auth);
@@ -283,6 +284,7 @@ let cacheTestConfigs = null;
 let cacheMonthlyLots = null;
 let cachePublicLots = null;
 let cacheSubmissions = null;
+let cacheUserSubmissions = { user: null, data: null };
 let cacheUsers = null;
 
 export function apiInvalidateCache() {
@@ -290,6 +292,7 @@ export function apiInvalidateCache() {
   cacheMonthlyLots = null;
   cachePublicLots = null;
   cacheSubmissions = null;
+  cacheUserSubmissions = { user: null, data: null };
   cacheUsers = null;
 }
 
@@ -468,24 +471,6 @@ export async function apiGetMonthlyLots(isAdmin = false, forceRefresh = false) {
     pubSnap.forEach(d => {
       pubMap[d.id] = d.data();
     });
-
-    // Fallback: If lot_public is empty during migration, read monthly_lots and strip answers
-    if (Object.keys(pubMap).length === 0) {
-      const fullSnap = await getDocs(collection(db, 'monthly_lots')).catch(() => null);
-      if (fullSnap) {
-        fullSnap.forEach(d => {
-          const raw = d.data();
-          pubMap[d.id] = {
-            lotKey: d.id,
-            lotNumber: raw.lotNumber || '',
-            year: raw.year,
-            monthIndex: raw.monthIndex,
-            isOpen: raw.isOpen !== false,
-            updatedAt: raw.updatedAt || ''
-          };
-        });
-      }
-    }
     cachePublicLots = pubMap;
     return pubMap;
   } catch (e) {
@@ -526,7 +511,12 @@ export async function apiSaveMonthlyLot(lotKey, lotData) {
 // ============================================================================
 export async function apiGetSubmissions(forceRefresh = false, userFilter = null) {
   if (!isFirebaseConfigured || !db) return {};
-  if (!forceRefresh && !userFilter && cacheSubmissions) return cacheSubmissions;
+  if (!forceRefresh) {
+    if (!userFilter && cacheSubmissions) return cacheSubmissions;
+    if (userFilter && cacheUserSubmissions.user === userFilter && cacheUserSubmissions.data) {
+      return cacheUserSubmissions.data;
+    }
+  }
 
   try {
     const q = userFilter
@@ -537,7 +527,9 @@ export async function apiGetSubmissions(forceRefresh = false, userFilter = null)
     snap.forEach(d => {
       map[d.id] = d.data();
     });
-    if (!userFilter) {
+    if (userFilter) {
+      cacheUserSubmissions = { user: userFilter, data: map };
+    } else {
       cacheSubmissions = map;
     }
     return map;
@@ -554,6 +546,7 @@ export async function apiSaveSubmission(submissionKey, submissionData) {
     const docRef = doc(db, 'submissions', submissionKey);
     await setDoc(docRef, submissionData, { merge: true });
     cacheSubmissions = null;
+    cacheUserSubmissions = { user: null, data: null };
   } catch (e) {
     console.error('[Firestore Error] apiSaveSubmission failed:', e);
     throw new Error(`ไม่สามารถบันทึกผลการทดสอบลง Cloud Firestore: ${e.message}`);
@@ -566,6 +559,7 @@ export async function apiDeleteSubmission(submissionKey) {
   try {
     await deleteDoc(doc(db, 'submissions', submissionKey));
     cacheSubmissions = null;
+    cacheUserSubmissions = { user: null, data: null };
   } catch (e) {
     console.error('[Firestore Error] apiDeleteSubmission failed:', e);
     throw new Error(`ไม่สามารถลบผลการทดสอบบน Cloud Firestore: ${e.message}`);
@@ -600,8 +594,8 @@ export async function apiAddAuditLog({ action, category, target, details, actor 
       createdAtMs: Date.now()
     };
 
-    // Non-blocking fire-and-forget save
-    setDoc(doc(db, 'audit_logs', logId), logEntry).catch(err => {
+    // Non-blocking fire-and-forget save (returns Promise so callers like logout can await)
+    return setDoc(doc(db, 'audit_logs', logId), logEntry).catch(err => {
       console.warn('[Audit Log Notice] Failed to save audit log:', err);
     });
   } catch (e) {

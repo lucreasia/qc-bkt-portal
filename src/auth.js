@@ -4,7 +4,7 @@
 
 import { apiLogin, apiLogout, apiGetCurrentUser } from './firebase.js';
 import { esc, showToast, formatErrorMessage, renderIcons, setButtonLoading } from './utils.js';
-import { logAuditEvent, setAuditCurrentUser } from './audit.js';
+import { logAuditEvent, setAuditCurrentUser, clearAuditCache } from './audit.js';
 
 let currentUserState = null;
 
@@ -69,18 +69,18 @@ export function updateAuthUI(user, onLogout) {
 // Handle User Logout
 export async function handleLogout(onLogoutDone) {
   const previousUser = currentUserState;
-  await apiLogout();
-  setCurrentUserState(null);
-  showToast('ออกจากระบบเรียบร้อย');
-
   if (previousUser) {
-    logAuditEvent(
+    await logAuditEvent(
       'USER_LOGOUT',
       'AUTH',
       previousUser.username || previousUser.email,
       `ออกจากระบบสำเร็จ`
     );
   }
+  await apiLogout();
+  clearAuditCache();
+  setCurrentUserState(null);
+  showToast('ออกจากระบบเรียบร้อย');
 
   if (typeof onLogoutDone === 'function') {
     onLogoutDone();
