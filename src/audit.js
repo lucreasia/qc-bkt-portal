@@ -3,7 +3,7 @@
 // ============================================================================
 
 import { apiAddAuditLog, apiGetAuditLogs } from './firebase.js';
-import { esc, renderIcons } from './utils.js';
+import { esc, renderIcons, debounce } from './utils.js';
 
 let cachedAuditLogs = [];
 let auditCurrentUser = null;
@@ -12,10 +12,14 @@ export function setAuditCurrentUser(user) {
   auditCurrentUser = user;
 }
 
-// Fire-and-forget audit event logger
+export function clearAuditCache() {
+  cachedAuditLogs = [];
+}
+
+// Fire-and-forget audit event logger (returns Promise for optional await)
 export function logAuditEvent(action, category, target, details, customActor = null) {
   const actor = customActor || auditCurrentUser;
-  apiAddAuditLog({
+  return apiAddAuditLog({
     action,
     category,
     target,
@@ -116,6 +120,7 @@ export async function renderAuditLogsTable(forceRefresh = false) {
     AUTH: 'bg-sky-50 text-sky-700 border-sky-200'
   };
 
+  const frag = document.createDocumentFragment();
   filtered.forEach(log => {
     const tr = document.createElement('tr');
     tr.className = 'hover:bg-slate-50 transition border-b border-slate-100';
@@ -149,9 +154,10 @@ export async function renderAuditLogsTable(forceRefresh = false) {
       </td>
     `;
 
-    tbody.appendChild(tr);
+    frag.appendChild(tr);
   });
 
+  tbody.appendChild(frag);
   renderIcons(tbody);
 }
 
@@ -171,5 +177,5 @@ export function initAuditSecretTrigger() {
   document.getElementById('modal-audit-close-bottom-btn')?.addEventListener('click', closeAuditLogModal);
   document.getElementById('audit-refresh-btn')?.addEventListener('click', () => renderAuditLogsTable(true));
   document.getElementById('audit-filter-category')?.addEventListener('change', () => renderAuditLogsTable(false));
-  document.getElementById('audit-filter-search')?.addEventListener('input', () => renderAuditLogsTable(false));
+  document.getElementById('audit-filter-search')?.addEventListener('input', debounce(() => renderAuditLogsTable(false), 150));
 }

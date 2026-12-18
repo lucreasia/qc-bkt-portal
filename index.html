@@ -10,49 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- html2pdf.js for true PDF generation -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Prompt', 'Inter', 'sans-serif'],
-          }
-        }
-      }
-    }
-  </script>
-  <style>
-    body {
-      font-family: 'Prompt', 'Inter', sans-serif;
-      background-color: #f8fafc;
-      color: #1e293b;
-    }
-    @media print {
-      body * {
-        visibility: hidden;
-      }
-      #pdf-printable-area, #pdf-printable-area * {
-        visibility: visible;
-      }
-      #pdf-printable-area {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        margin: 0;
-        padding: 20px;
-        background: white;
-      }
-      .no-print {
-        display: none !important;
-      }
-    }
-  </style>
+  <!-- Build-time Tailwind CSS & Custom Print Styles -->
+  <link rel="stylesheet" href="/src/style.css">
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-sky-100 selection:text-sky-700">
 

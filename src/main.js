@@ -125,8 +125,10 @@ async function initAdminPortal() {
     populateDynamicYearSelect(lotYearSelect, true);
   }
 
-  await loadAdminUsersDropdown();
-  renderSubmissionMatrix((u, yr, mo) => openEntryModal(u, yr, mo, true));
+  await Promise.all([
+    loadAdminUsersDropdown(),
+    renderSubmissionMatrix((u, yr, mo) => openEntryModal(u, yr, mo, true))
+  ]);
 }
 
 // Bind Global DOM Event Listeners
