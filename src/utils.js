@@ -278,3 +278,21 @@ export function normalizeExpectedList(expected) {
   }
   return [];
 }
+
+// Check if a specific test ID is allowed for a user (null/undefined allowedTestIds means all tests allowed)
+export function isTestAllowedForUser(testId, userObj) {
+  if (!userObj || !Array.isArray(userObj.allowedTestIds)) {
+    return true;
+  }
+  return userObj.allowedTestIds.includes(testId);
+}
+
+// Filter test configs to only those assigned to the user
+export function filterAllowedTests(testConfigs, userObj) {
+  if (!Array.isArray(testConfigs)) return [];
+  if (!userObj || !Array.isArray(userObj.allowedTestIds)) {
+    return testConfigs;
+  }
+  const allowedSet = new Set(userObj.allowedTestIds);
+  return testConfigs.filter(t => allowedSet.has(t.id));
+}
