@@ -17,7 +17,9 @@ import {
   formatErrorMessage,
   renderIcons,
   setButtonLoading,
-  normalizeExpectedList
+  normalizeExpectedList,
+  isTestAllowedForUser,
+  filterAllowedTests
 } from './utils.js';
 
 import { logAuditEvent } from './audit.js';
@@ -247,6 +249,9 @@ export async function renderAdminResultsTable(onOpenEntry) {
       if (sub) {
         matchCount++;
         const testsCells = testConfigs.map(t => {
+          if (!isTestAllowedForUser(t.id, userObj)) {
+            return '<td class="py-3 px-4 text-center"><span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-400 text-[10px] font-medium whitespace-nowrap">ไม่ร่วมรายการ</span></td>';
+          }
           const testRes = sub.results?.[t.id];
           if (!testRes) return '<td class="py-3 px-4 text-slate-300">-</td>';
 
@@ -343,7 +348,12 @@ export async function renderAdminResultsTable(onOpenEntry) {
         actionTd.appendChild(actWrap);
         tr.appendChild(actionTd);
       } else {
-        const emptyCells = testConfigs.map(() => `<td class="py-3 px-4 text-slate-300 font-mono">-</td>`).join('');
+        const emptyCells = testConfigs.map(t => {
+          if (!isTestAllowedForUser(t.id, userObj)) {
+            return '<td class="py-3 px-4 text-center"><span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-400 text-[10px] font-medium whitespace-nowrap">ไม่ร่วมรายการ</span></td>';
+          }
+          return '<td class="py-3 px-4 text-slate-300 font-mono">-</td>';
+        }).join('');
         tr.innerHTML = `
           <td class="py-3 px-4 whitespace-nowrap">
             <span class="font-bold text-slate-500">${MONTH_NAMES[m]}</span>
@@ -483,8 +493,9 @@ export async function exportAdminResultsCsv() {
         return;
       }
 
-      // Submitted entry - iterate results
-      testConfigs.forEach(t => {
+      // Submitted entry - iterate only tests allowed for this user
+      const allowedTests = filterAllowedTests(testConfigs, userObj);
+      allowedTests.forEach(t => {
         const testRes = sub.results?.[t.id];
         if (!testRes) {
           rows.push([
@@ -635,7 +646,8 @@ export async function openPdfModal(targetUser = 'ALL') {
     const sub = submissions[key];
     const userInfo = users.find(x => (x.username === uKey || x.email?.split('@')[0] === uKey)) || { name: uKey, code: uKey };
 
-    testConfigs.forEach(t => {
+    const allowedTests = filterAllowedTests(testConfigs, userInfo);
+    allowedTests.forEach(t => {
       const testRes = sub?.results?.[t.id];
 
       if (!testRes) {

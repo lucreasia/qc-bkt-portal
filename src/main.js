@@ -10,7 +10,8 @@ import {
   MONTH_NAMES,
   populateDynamicYearSelect,
   showToast,
-  renderIcons
+  renderIcons,
+  debounce
 } from './utils.js';
 
 import {
@@ -42,7 +43,12 @@ import {
   renderAdminUsersTable,
   openCreateUserModal,
   closeCreateUserModal,
-  handleCreateUser
+  handleCreateUser,
+  openTestMatrixModal,
+  closeTestMatrixModal,
+  renderTestMatrixTable,
+  selectAllInTestMatrix,
+  handleSaveTestMatrix
 } from './admin.js';
 
 import {
@@ -215,6 +221,14 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('modal-user-close-btn')?.addEventListener('click', closeCreateUserModal);
   document.getElementById('modal-user-cancel-btn')?.addEventListener('click', closeCreateUserModal);
   document.getElementById('form-user-create')?.addEventListener('submit', (e) => handleCreateUser(e, adminCallbacks));
+
+  // Per-User Test Permissions Matrix Modal events
+  document.getElementById('admin-test-matrix-btn')?.addEventListener('click', openTestMatrixModal);
+  document.getElementById('modal-test-matrix-close-btn')?.addEventListener('click', closeTestMatrixModal);
+  document.getElementById('modal-test-matrix-cancel-btn')?.addEventListener('click', closeTestMatrixModal);
+  document.getElementById('test-matrix-select-all-btn')?.addEventListener('click', selectAllInTestMatrix);
+  document.getElementById('btn-save-test-matrix')?.addEventListener('click', () => handleSaveTestMatrix(adminCallbacks));
+  document.getElementById('test-matrix-search')?.addEventListener('input', debounce(renderTestMatrixTable, 150));
 
   // PDF Modal events
   document.getElementById('pdf-close-btn')?.addEventListener('click', closePdfModal);
