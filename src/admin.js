@@ -1016,18 +1016,18 @@ export async function handleSaveTestMatrix(callbacks = {}) {
   });
 
   if (changes.length === 0) {
-    showToast('ไม่มีการเปลี่ยนแปลงสิทธิ์แบบทดสอบ');
+    showToast('ไม่มีการเปลี่ยนแปลงรายการทดสอบ');
     closeTestMatrixModal();
     return;
   }
 
-  setButtonLoading(saveBtn, true, 'กำลังบันทึกสิทธิ์...');
+  setButtonLoading(saveBtn, true, 'กำลังบันทึกรายการ...');
   try {
     await Promise.all(
       changes.map(c => apiUpdateUser(c.uid, { allowedTestIds: c.allowedTestIds }))
     );
 
-    showToast(`บันทึกสิทธิ์แบบทดสอบเรียบร้อยแล้ว (อัปเดต ${changes.length} หน่วยงาน)`);
+    showToast(`บันทึกการกำหนดรายการทดสอบเรียบร้อยแล้ว (อัปเดต ${changes.length} หน่วยงาน)`);
     logAuditEvent(
       'USER_TEST_PERMISSIONS_UPDATE',
       'USER',
@@ -1040,7 +1040,7 @@ export async function handleSaveTestMatrix(callbacks = {}) {
     if (callbacks.renderResults) callbacks.renderResults();
     if (callbacks.renderMatrix) callbacks.renderMatrix();
   } catch (err) {
-    showToast(`ไม่สามารถบันทึกสิทธิ์แบบทดสอบได้: ${formatErrorMessage(err)}`, 'error');
+    showToast(`ไม่สามารถบันทึกการกำหนดรายการทดสอบได้: ${formatErrorMessage(err)}`, 'error');
   } finally {
     setButtonLoading(saveBtn, false);
   }
