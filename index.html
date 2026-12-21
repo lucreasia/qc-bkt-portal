@@ -240,6 +240,15 @@
               </div>
             </div>
 
+            <!-- Tester Name -->
+            <div class="bg-slate-50/80 border border-slate-200 rounded-xl p-4">
+              <label for="entry-tester-name" class="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                <i data-lucide="user-check" class="w-3.5 h-3.5 text-indigo-600"></i>
+                <span>ผู้ทำการทดสอบ <span class="text-rose-500">*</span></span>
+              </label>
+              <input type="text" id="entry-tester-name" required placeholder="ระบุชื่อ-นามสกุล ผู้ทำการทดสอบ" class="w-full text-sm bg-white border border-slate-200 rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 disabled:bg-slate-100 disabled:text-slate-600">
+            </div>
+
             <!-- Dynamic Multi-Level & Multi-Machine Test Fields Container -->
             <div id="dynamic-test-fields" class="space-y-6"></div>
 
@@ -583,10 +592,16 @@
             <h3 class="text-base font-bold text-slate-800">จัดการบัญชีผู้ใช้งานและสิทธิ์การเข้าถึง (User Management)</h3>
             <p class="text-xs text-slate-500 mt-0.5">สร้างบัญชีผู้ใช้งานใหม่ กำหนดบทบาท และระงับสิทธิ์การใช้งานได้ทันที</p>
           </div>
-          <button id="admin-add-user-btn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-xl shadow-md shadow-indigo-600/20 transition flex items-center gap-2">
-            <i data-lucide="user-plus" class="w-4 h-4"></i>
-            <span>สร้างบัญชีผู้ใช้งานใหม่</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="admin-test-matrix-btn" class="px-4 py-2 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-xl shadow-2xs transition flex items-center gap-2">
+              <i data-lucide="sliders" class="w-4 h-4"></i>
+              <span>กำหนดรายการทดสอบ</span>
+            </button>
+            <button id="admin-add-user-btn" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-xl shadow-md shadow-indigo-600/20 transition flex items-center gap-2">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+              <span>สร้างบัญชีผู้ใช้งานใหม่</span>
+            </button>
+          </div>
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -614,7 +629,7 @@
 
   <!-- ================= SYSTEM FOOTER ================= -->
   <footer class="py-6 text-center text-xs text-slate-400 space-y-1 no-print select-none">
-    <p class="font-medium text-slate-500">QC Online System V1.0.2</p>
+    <p class="font-medium text-slate-500">QC Online System V1.0.3</p>
     <p>@2026 LR Project</p>
   </footer>
 
@@ -794,6 +809,56 @@
     </div>
   </div>
 
+  <!-- ================= MODAL: TEST PERMISSIONS MATRIX ================= -->
+  <div id="modal-test-matrix" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-5xl w-full shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh]">
+      
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
+        <div>
+          <h3 class="text-base font-bold text-slate-800">กำหนดรายการทดสอบรายหน่วยงาน</h3>
+          <p class="text-xs text-slate-500">เมนูเลือกแบบทดสอบที่อนุญาตให้แต่ละหน่วยงานรายงานผล</p>
+        </div>
+        <button type="button" id="modal-test-matrix-close-btn" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 flex items-center justify-center transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="px-6 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
+        <div class="relative flex-1 min-w-[220px] max-w-sm">
+          <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+            <i data-lucide="search" class="w-3.5 h-3.5"></i>
+          </span>
+          <input type="text" id="test-matrix-search" placeholder="ค้นหาชื่อหน่วยงาน หรือ รหัสสมาชิก..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:bg-white">
+        </div>
+        <button type="button" id="test-matrix-select-all-btn" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+          <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
+          <span>เลือกครบทุกเทสทุกหน่วยงาน</span>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-auto overscroll-contain">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead id="test-matrix-thead" class="bg-slate-100/95 text-slate-700 font-bold border-b border-slate-200 sticky top-0 z-20"></thead>
+          <tbody id="test-matrix-tbody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+        </table>
+      </div>
+
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
+        <span id="test-matrix-count-text" class="text-xs text-slate-500">กำลังโหลดข้อมูล...</span>
+        <div class="flex items-center gap-2">
+          <button type="button" id="modal-test-matrix-cancel-btn" class="px-4 py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium rounded-xl transition">
+            ยกเลิก
+          </button>
+          <button type="button" id="btn-save-test-matrix" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-md shadow-indigo-600/20 transition flex items-center gap-1.5">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span>บันทึกการกำหนดรายการ</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
   <!-- ================= MODAL: PDF EXPORT (With Answer Keys) ================= -->
   <div id="modal-pdf" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
@@ -873,8 +938,7 @@
             </div>
             <div class="flex flex-col items-center justify-end text-center pt-8">
               <div class="w-40 border-b border-slate-400 mb-1"></div>
-              <span class="text-[11px] text-slate-600 font-medium">( ลงชื่อผู้ตรวจสอบ / นายทะเบียน )</span>
-              <span class="text-[10px] text-slate-400">ระบบรายงานผลการทดสอบอัตโนมัติ</span>
+              <span class="text-[11px] text-slate-600 font-medium">ผู้ตรวจสอบและรับรองผล</span>
             </div>
           </div>
 

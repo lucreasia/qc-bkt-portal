@@ -509,13 +509,19 @@ export async function handleSaveLotAnswers(onSavedCallback) {
 // TAB 4: User Accounts Management
 // ============================================================================
 export async function renderAdminUsersTable(callbacks = {}) {
-  const users = await apiGetUsers();
+  const [users, testConfigs] = await Promise.all([
+    apiGetUsers(),
+    apiGetTestConfigs()
+  ]);
   const countBadge = document.getElementById('admin-users-count-badge');
   if (countBadge) countBadge.textContent = users.length;
 
   const tbody = document.getElementById('admin-users-table-body');
   if (!tbody) return;
   tbody.innerHTML = '';
+
+  const totalTests = testConfigs.length;
+  const configIdSet = new Set(testConfigs.map(t => t.id));
 
   users.forEach((u) => {
     const tr = document.createElement('tr');
@@ -525,6 +531,21 @@ export async function renderAdminUsersTable(callbacks = {}) {
     const roleBadge = isAdmin
       ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i> ผู้ดูแลระบบ (Admin)</span>'
       : '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200"><i data-lucide="user" class="w-3.5 h-3.5"></i> ผู้ใช้งานทั่วไป</span>';
+
+    let testPermBadge = '';
+    if (!isAdmin) {
+      if (!Array.isArray(u.allowedTestIds)) {
+        testPermBadge = '<div class="text-[10px] text-emerald-600 font-medium mt-1">ส่งได้ครบทุกเทส</div>';
+      } else {
+        const validCount = u.allowedTestIds.filter(id => configIdSet.has(id)).length;
+        if (validCount >= totalTests) {
+          testPermBadge = '<div class="text-[10px] text-emerald-600 font-medium mt-1">ส่งได้ครบทุกเทส</div>';
+        } else {
+          const colorCls = validCount > 0 ? 'text-indigo-600' : 'text-amber-600';
+          testPermBadge = `<div class="text-[10px] ${colorCls} font-medium mt-1">จำกัด ${validCount}/${totalTests} เทส</div>`;
+        }
+      }
+    }
 
     tr.innerHTML = `
       <td class="py-3.5 px-4 whitespace-nowrap">
@@ -540,6 +561,7 @@ export async function renderAdminUsersTable(callbacks = {}) {
       </td>
       <td class="py-3.5 px-4 whitespace-nowrap">
         ${roleBadge}
+        ${testPermBadge}
       </td>
     `;
 
@@ -765,5 +787,261 @@ export async function handleCreateUser(e, callbacks = {}) {
     showToast(`${isEditMode ? 'ไม่สามารถบันทึกการแก้ไข' : 'ไม่สามารถสร้างผู้ใช้งาน'}: ${formatErrorMessage(err)}`, 'error');
   } finally {
     setButtonLoading(btn, false);
+  }
+}
+
+// ============================================================================
+// Per-User Test Permissions Matrix Modal
+// ============================================================================
+let testMatrixUsers = [];
+let testMatrixConfigs = [];
+let testMatrixDraft = {}; // { [uid]: Set<string> }
+
+export async function openTestMatrixModal() {
+  const modal = document.getElementById('modal-test-matrix');
+  if (!modal) return;
+
+  const thead = document.getElementById('test-matrix-thead');
+  const tbody = document.getElementById('test-matrix-tbody');
+  const countText = document.getElementById('test-matrix-count-text');
+  const searchInput = document.getElementById('test-matrix-search');
+
+  if (searchInput) searchInput.value = '';
+  if (thead) thead.innerHTML = '';
+  if (tbody) {
+    tbody.innerHTML = `
+      <tr>
+        <td class="py-10 text-center text-slate-400">
+          <i data-lucide="loader-2" class="w-6 h-6 animate-spin mx-auto mb-2 text-indigo-600"></i>
+          <div>กำลังโหลดรายชื่อหน่วยงานและรายการทดสอบ...</div>
+        </td>
+      </tr>
+    `;
+  }
+  if (countText) countText.textContent = 'กำลังโหลดข้อมูล...';
+
+  modal.classList.remove('hidden');
+  renderIcons(modal);
+
+  const [users, configs] = await Promise.all([
+    apiGetUsers(true),
+    apiGetTestConfigs()
+  ]);
+
+  testMatrixUsers = users.filter(u => u.role !== 'admin');
+  testMatrixConfigs = configs;
+  testMatrixDraft = {};
+
+  const allTestIds = configs.map(t => t.id);
+  testMatrixUsers.forEach(u => {
+    if (Array.isArray(u.allowedTestIds)) {
+      testMatrixDraft[u.uid] = new Set(u.allowedTestIds.filter(id => allTestIds.includes(id)));
+    } else {
+      testMatrixDraft[u.uid] = new Set(allTestIds);
+    }
+  });
+
+  renderTestMatrixTable();
+  renderIcons(modal);
+}
+
+export function closeTestMatrixModal() {
+  document.getElementById('modal-test-matrix')?.classList.add('hidden');
+}
+
+export function renderTestMatrixTable() {
+  const thead = document.getElementById('test-matrix-thead');
+  const tbody = document.getElementById('test-matrix-tbody');
+  const countText = document.getElementById('test-matrix-count-text');
+  const searchTerm = (document.getElementById('test-matrix-search')?.value || '').toLowerCase().trim();
+
+  if (!thead || !tbody) return;
+
+  const filteredUsers = testMatrixUsers.filter(u => {
+    if (!searchTerm) return true;
+    const matchName = (u.name || '').toLowerCase().includes(searchTerm);
+    const matchCode = (u.code || '').toLowerCase().includes(searchTerm);
+    const matchUser = (u.username || '').toLowerCase().includes(searchTerm);
+    const matchEmail = (u.email || '').toLowerCase().includes(searchTerm);
+    return matchName || matchCode || matchUser || matchEmail;
+  });
+
+  thead.innerHTML = `
+    <tr>
+      <th class="py-3 px-4 sticky left-0 bg-slate-100 z-30 border-r border-slate-200 min-w-[200px]">หน่วยงาน / รหัสสมาชิก</th>
+      ${testMatrixConfigs.map(t => `
+        <th class="py-2.5 px-3 text-center min-w-[120px] border-r border-slate-200/70 align-bottom">
+          <div class="font-bold text-slate-800 leading-tight">${esc(t.name)}</div>
+          <div class="text-[10px] font-mono text-slate-400 font-normal mt-0.5">[${esc(t.key)}]</div>
+          <button type="button" data-col-toggle="${esc(t.id)}" class="tm-col-toggle-btn mt-1.5 px-2 py-0.5 rounded text-[10px] font-medium bg-white hover:bg-indigo-50 text-indigo-600 border border-indigo-200 transition">
+            เลือก/ล้างทั้งคอลัมน์
+          </button>
+        </th>
+      `).join('')}
+      <th class="py-3 px-3 text-center min-w-[110px]">ทางลัด</th>
+    </tr>
+  `;
+
+  tbody.innerHTML = '';
+  if (filteredUsers.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="${testMatrixConfigs.length + 2}" class="py-10 text-center text-slate-400">
+          ไม่พบหน่วยงานผู้ใช้งานทั่วไปตามเงื่อนไขที่ค้นหา
+        </td>
+      </tr>
+    `;
+    if (countText) {
+      countText.textContent = `แสดง 0 จากทั้งหมด ${testMatrixUsers.length} หน่วยงาน`;
+    }
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  filteredUsers.forEach(u => {
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-slate-50/90 transition';
+
+    const userSet = testMatrixDraft[u.uid] || new Set();
+    const cellsHtml = testMatrixConfigs.map(t => {
+      const checked = userSet.has(t.id) ? 'checked' : '';
+      return `
+        <td class="py-3 px-3 text-center border-r border-slate-100">
+          <label class="inline-flex items-center justify-center p-1 cursor-pointer rounded hover:bg-indigo-50 transition">
+            <input type="checkbox" class="tm-cell-cb w-4 h-4 rounded accent-indigo-600 cursor-pointer" data-uid="${esc(u.uid)}" data-testid="${esc(t.id)}" ${checked}>
+          </label>
+        </td>
+      `;
+    }).join('');
+
+    tr.innerHTML = `
+      <td class="py-3 px-4 sticky left-0 bg-white z-10 border-r border-slate-200">
+        <div class="font-bold text-slate-800">${esc(u.name)}</div>
+        <div class="text-[11px] text-slate-400 font-mono">${esc(u.code || u.username)}</div>
+      </td>
+      ${cellsHtml}
+      <td class="py-3 px-3 text-center whitespace-nowrap">
+        <div class="inline-flex items-center gap-1">
+          <button type="button" data-row-all="${esc(u.uid)}" class="tm-row-all-btn px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-medium transition">
+            ทั้งหมด
+          </button>
+          <button type="button" data-row-none="${esc(u.uid)}" class="tm-row-none-btn px-2 py-0.5 rounded bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 text-[10px] font-medium transition">
+            ล้าง
+          </button>
+        </div>
+      </td>
+    `;
+    frag.appendChild(tr);
+  });
+  tbody.appendChild(frag);
+
+  tbody.querySelectorAll('.tm-cell-cb').forEach(cb => {
+    cb.addEventListener('change', (e) => {
+      const target = e.currentTarget;
+      const uid = target.getAttribute('data-uid');
+      const testId = target.getAttribute('data-testid');
+      if (!testMatrixDraft[uid]) testMatrixDraft[uid] = new Set();
+      if (target.checked) testMatrixDraft[uid].add(testId);
+      else testMatrixDraft[uid].delete(testId);
+    });
+  });
+
+  tbody.querySelectorAll('.tm-row-all-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const uid = e.currentTarget.getAttribute('data-row-all');
+      testMatrixDraft[uid] = new Set(testMatrixConfigs.map(t => t.id));
+      renderTestMatrixTable();
+    });
+  });
+
+  tbody.querySelectorAll('.tm-row-none-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const uid = e.currentTarget.getAttribute('data-row-none');
+      testMatrixDraft[uid] = new Set();
+      renderTestMatrixTable();
+    });
+  });
+
+  thead.querySelectorAll('.tm-col-toggle-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const testId = e.currentTarget.getAttribute('data-col-toggle');
+      const allChecked = filteredUsers.every(u => testMatrixDraft[u.uid]?.has(testId));
+      filteredUsers.forEach(u => {
+        if (!testMatrixDraft[u.uid]) testMatrixDraft[u.uid] = new Set();
+        if (allChecked) testMatrixDraft[u.uid].delete(testId);
+        else testMatrixDraft[u.uid].add(testId);
+      });
+      renderTestMatrixTable();
+    });
+  });
+
+  if (countText) {
+    countText.textContent = `แสดง ${filteredUsers.length} จากทั้งหมด ${testMatrixUsers.length} หน่วยงาน (${testMatrixConfigs.length} รายการทดสอบ)`;
+  }
+}
+
+export function selectAllInTestMatrix() {
+  const allIds = testMatrixConfigs.map(t => t.id);
+  testMatrixUsers.forEach(u => {
+    testMatrixDraft[u.uid] = new Set(allIds);
+  });
+  renderTestMatrixTable();
+}
+
+export async function handleSaveTestMatrix(callbacks = {}) {
+  const saveBtn = document.getElementById('btn-save-test-matrix');
+  const allIds = testMatrixConfigs.map(t => t.id);
+
+  const changes = [];
+  testMatrixUsers.forEach(u => {
+    const draftSet = testMatrixDraft[u.uid] || new Set();
+    const hasAll = allIds.length > 0 && allIds.every(id => draftSet.has(id));
+    const newAllowed = hasAll ? null : allIds.filter(id => draftSet.has(id));
+
+    const prevAllowed = Array.isArray(u.allowedTestIds)
+      ? Array.from(new Set(u.allowedTestIds.filter(id => allIds.includes(id)))).sort()
+      : null;
+    const newSorted = Array.isArray(newAllowed) ? [...newAllowed].sort() : null;
+
+    const isSame =
+      (prevAllowed === null && newSorted === null) ||
+      (prevAllowed !== null &&
+        newSorted !== null &&
+        prevAllowed.length === newSorted.length &&
+        prevAllowed.every((id, idx) => id === newSorted[idx]));
+
+    if (!isSame) {
+      changes.push({ uid: u.uid, name: u.name, allowedTestIds: newAllowed });
+    }
+  });
+
+  if (changes.length === 0) {
+    showToast('ไม่มีการเปลี่ยนแปลงรายการทดสอบ');
+    closeTestMatrixModal();
+    return;
+  }
+
+  setButtonLoading(saveBtn, true, 'กำลังบันทึกรายการ...');
+  try {
+    await Promise.all(
+      changes.map(c => apiUpdateUser(c.uid, { allowedTestIds: c.allowedTestIds }))
+    );
+
+    showToast(`บันทึกการกำหนดรายการทดสอบเรียบร้อยแล้ว (อัปเดต ${changes.length} หน่วยงาน)`);
+    logAuditEvent(
+      'USER_TEST_PERMISSIONS_UPDATE',
+      'USER',
+      `${changes.length} หน่วยงาน`,
+      `ปรับสิทธิ์แบบทดสอบสำหรับ: ${changes.map(c => c.name).slice(0, 5).join(', ')}${changes.length > 5 ? ` และอีก ${changes.length - 5} แห่ง` : ''}`
+    );
+
+    closeTestMatrixModal();
+    renderAdminUsersTable(callbacks);
+    if (callbacks.renderResults) callbacks.renderResults();
+    if (callbacks.renderMatrix) callbacks.renderMatrix();
+  } catch (err) {
+    showToast(`ไม่สามารถบันทึกการกำหนดรายการทดสอบได้: ${formatErrorMessage(err)}`, 'error');
+  } finally {
+    setButtonLoading(saveBtn, false);
   }
 }

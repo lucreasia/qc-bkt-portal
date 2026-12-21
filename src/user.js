@@ -3,6 +3,7 @@
 // ============================================================================
 
 import {
+  apiGetUsers,
   apiGetSubmissions,
   apiSaveSubmission,
   apiGetTestConfigs,
@@ -16,7 +17,8 @@ import {
   showToast,
   formatErrorMessage,
   renderIcons,
-  setButtonLoading
+  setButtonLoading,
+  filterAllowedTests
 } from './utils.js';
 
 import { getCurrentUserState } from './auth.js';
@@ -175,8 +177,9 @@ export async function renderUserDashboard() {
 
     let summaryBadges = '';
     if (isActiveSubmitted) {
+      const allowedTests = filterAllowedTests(testConfigs, currentUser);
       const summaryItems = [];
-      testConfigs.forEach(t => {
+      allowedTests.forEach(t => {
         const testRes = activeSub.results?.[t.id];
         if (testRes) {
           const mKeys = Object.keys(testRes);
@@ -197,9 +200,10 @@ export async function renderUserDashboard() {
         <div class="mt-4 pt-4 border-t border-slate-100">
           <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">สรุปผลที่รายงานไว้ล่าสุด:</div>
           <div class="flex flex-wrap gap-2">${summaryItems.join('')}</div>
-          <div class="text-[11px] text-slate-400 mt-2.5 flex items-center gap-1.5">
+          <div class="text-[11px] text-slate-400 mt-2.5 flex flex-wrap items-center gap-1.5">
             <i data-lucide="clock" class="w-3.5 h-3.5"></i>
             <span>บันทึกเมื่อ: ${esc(activeSub.submittedAt)}</span>
+            ${activeSub.testerName ? `<span class="text-slate-300">•</span><span>ผู้ทำการทดสอบ: ${esc(activeSub.testerName)}</span>` : ''}
           </div>
         </div>
       `;
@@ -389,14 +393,19 @@ export async function openEntryModal(username, year, monthIndex, isReadOnly = fa
   const monthKey = `${username}_${year}_${monthIndex}`;
   const lotKey = `${year}_${monthIndex}`;
 
-  const [submissions, testConfigs, lotsMap] = await Promise.all([
-    apiGetSubmissions(false, currentUser?.role === 'admin' ? null : username),
+  const isAdminViewer = (currentUser?.role === 'admin');
+  const [submissions, testConfigs, lotsMap, usersList] = await Promise.all([
+    apiGetSubmissions(false, isAdminViewer ? null : username),
     apiGetTestConfigs(),
-    apiGetMonthlyLots(currentUser?.role === 'admin')
+    apiGetMonthlyLots(isAdminViewer),
+    isAdminViewer ? apiGetUsers() : Promise.resolve(null)
   ]);
+  const targetUserObj = isAdminViewer
+    ? (usersList || []).find(u => u.username === username || u.email?.split('@')[0] === username) || null
+    : currentUser;
   const existing = submissions[monthKey];
   currentEditingSubmission = existing;
-  currentModalTestConfigs = testConfigs;
+  currentModalTestConfigs = filterAllowedTests(testConfigs, targetUserObj);
   cachedUserLots = lotsMap;
   const lotInfo = cachedUserLots[lotKey];
 
@@ -423,13 +432,26 @@ export async function openEntryModal(username, year, monthIndex, isReadOnly = fa
 
   if (existing) {
     historyMeta.classList.remove('hidden');
-    document.getElementById('entry-submitted-at').textContent = `บันทึกเมื่อ: ${esc(existing.submittedAt)}`;
-    document.getElementById('entry-submitted-by').textContent = `ผู้บันทึก: ${esc(username)}`;
+    document.getElementById('entry-submitted-at').textContent = `บันทึกเมื่อ: ${existing.submittedAt || '-'}`;
+    document.getElementById('entry-submitted-by').textContent = existing.testerName
+      ? `ผู้ทำการทดสอบ: ${existing.testerName}`
+      : `ผู้บันทึก: ${username}`;
   } else {
     historyMeta.classList.add('hidden');
   }
 
+  const testerInput = document.getElementById('entry-tester-name');
+  if (testerInput) {
+    testerInput.value = existing ? (existing.testerName || '') : '';
+    testerInput.disabled = isReadOnly;
+    testerInput.required = !isReadOnly;
+  }
+
   renderDynamicModalFields(isReadOnly);
+
+  if (currentModalTestConfigs.length === 0) {
+    saveBtn.classList.add('hidden');
+  }
 
   const remarksInput = document.getElementById('entry-remarks');
   remarksInput.value = existing ? (existing.remarks || '') : '';
@@ -469,6 +491,18 @@ function renderDynamicModalFields(isReadOnly) {
   container.innerHTML = '';
   currentMachineCounts = {};
   currentDraftResults = JSON.parse(JSON.stringify(currentEditingSubmission?.results || {}));
+
+  if (currentModalTestConfigs.length === 0) {
+    container.innerHTML = `
+      <div class="p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center text-slate-500 text-sm">
+        <i data-lucide="info" class="w-8 h-8 mx-auto mb-2 text-slate-300"></i>
+        <div class="font-semibold text-slate-700">หน่วยงานนี้ยังไม่ได้รับการกำหนดรายการทดสอบ</div>
+        <p class="text-xs text-slate-400 mt-1">กรุณาติดต่อผู้ดูแลระบบเพื่อตรวจสอบสิทธิ์แบบทดสอบที่ได้รับมอบหมาย</p>
+      </div>
+    `;
+    renderIcons(container);
+    return;
+  }
 
   currentModalTestConfigs.forEach((test, idx) => {
     const existingTestRes = currentEditingSubmission?.results?.[test.id] || {};
@@ -655,6 +689,7 @@ export async function handleSaveSubmission(event, onSavedCallback) {
       results[test.id] = testObj;
     });
 
+    const testerName = document.getElementById('entry-tester-name')?.value.trim() || '';
     const remarks = document.getElementById('entry-remarks').value.trim();
     const now = new Date();
     const pad = n => n.toString().padStart(2, '0');
@@ -666,6 +701,7 @@ export async function handleSaveSubmission(event, onSavedCallback) {
       year,
       monthIndex,
       results,
+      testerName,
       remarks,
       submittedAt: timeStamp
     };
@@ -680,7 +716,7 @@ export async function handleSaveSubmission(event, onSavedCallback) {
       isEdit ? 'SUBMISSION_UPDATE' : 'SUBMISSION_CREATE',
       'SUBMISSION',
       `${username} (${year}-${monthIndex + 1})`,
-      `${currentUser.role === 'admin' ? '[ผู้ดูแลระบบบันทึกแทน] ' : ''}${isEdit ? 'แก้ไขผลการทดสอบ' : 'ส่งผลการทดสอบใหม่'} ประจำเดือน ${MONTH_NAMES[monthIndex]} ${year + 543}`
+      `${currentUser.role === 'admin' ? '[ผู้ดูแลระบบบันทึกแทน] ' : ''}${isEdit ? 'แก้ไขผลการทดสอบ' : 'ส่งผลการทดสอบใหม่'} ประจำเดือน ${MONTH_NAMES[monthIndex]} ${year + 543}${testerName ? ` (ผู้ทำการทดสอบ: ${testerName})` : ''}`
     );
 
     if (typeof onSavedCallback === 'function') {
