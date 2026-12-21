@@ -308,7 +308,8 @@ export async function renderAdminResultsTable(onOpenEntry) {
           </td>
           ${testsCells}
           <td class="py-3 px-4 whitespace-nowrap text-xs text-slate-500 font-mono">
-            ${esc(sub.submittedAt)}
+            <div>${esc(sub.submittedAt)}</div>
+            ${sub.testerName ? `<div class="text-[11px] font-sans text-slate-600 mt-0.5">ผู้ทดสอบ: ${esc(sub.testerName)}</div>` : ''}
           </td>
         `;
 
@@ -440,6 +441,7 @@ export async function exportAdminResultsCsv() {
     'เกณฑ์เฉลย (Target / Range)',
     'ผลการประเมิน',
     'วันที่บันทึกผล',
+    'ผู้ทำการทดสอบ',
     'หมายเหตุ'
   ];
 
@@ -488,6 +490,7 @@ export async function exportAdminResultsCsv() {
           '-',
           'รอดำเนินการ (ยังไม่ส่งผล)',
           '-',
+          '-',
           '-'
         ].map(csvEscape).join(','));
         return;
@@ -516,6 +519,7 @@ export async function exportAdminResultsCsv() {
             '-',
             'ไม่ได้ระบุผลการตรวจนี้',
             sub.submittedAt || '-',
+            sub.testerName || '-',
             sub.remarks || '-'
           ].map(csvEscape).join(','));
           return;
@@ -567,6 +571,7 @@ export async function exportAdminResultsCsv() {
               targetRange,
               evalResult,
               sub.submittedAt || '-',
+              sub.testerName || '-',
               sub.remarks || '-'
             ].map(csvEscape).join(','));
           });
