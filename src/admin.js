@@ -113,6 +113,18 @@ export async function loadAdminUsersDropdown() {
   });
 }
 
+// Update count badges on Admin tab headers immediately on portal load / refresh
+export async function updateAdminTabCountBadges() {
+  const [tests, users] = await Promise.all([
+    apiGetTestConfigs(),
+    apiGetUsers()
+  ]);
+  const testsBadge = document.getElementById('admin-tests-count-badge');
+  if (testsBadge) testsBadge.textContent = tests.length;
+  const usersBadge = document.getElementById('admin-users-count-badge');
+  if (usersBadge) usersBadge.textContent = users.length;
+}
+
 // ============================================================================
 // TAB 2: Test Configurations Management (Layer 1)
 // ============================================================================
