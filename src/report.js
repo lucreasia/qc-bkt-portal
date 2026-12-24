@@ -215,7 +215,7 @@ export async function renderAdminResultsTable(onOpenEntry) {
     thead.innerHTML = `
       <th class="py-3 px-4">ประจำเดือน / Lot</th>
       <th class="py-3 px-4">หน่วยงาน / รหัส</th>
-      ${testConfigs.map(t => `<th class="py-3 px-4">${esc(t.name)} ${t.unit ? `<span class="text-[10px] text-slate-400 font-normal">(${esc(t.unit)})</span>` : ''}</th>`).join('')}
+      ${testConfigs.map(t => `<th class="py-3 px-4">${esc(t.name)}${t.type === 'number' && t.unit ? ` <span class="text-[10px] text-slate-400 font-normal">(${esc(t.unit)})</span>` : ''}</th>`).join('')}
       <th class="py-3 px-4">วันที่บันทึก</th>
       <th class="py-3 px-4 text-center">จัดการ</th>
     `;
@@ -516,7 +516,7 @@ export async function exportAdminResultsCsv() {
             '-',
             '-',
             '-',
-            t.unit || '-',
+            (t.type === 'number' && t.unit) ? t.unit : '-',
             '-',
             'ไม่ได้ระบุผลการตรวจนี้',
             sub.submittedAt || '-',
@@ -568,7 +568,7 @@ export async function exportAdminResultsCsv() {
               mName,
               lv,
               val || '-',
-              t.unit || '-',
+              (t.type === 'number' && t.unit) ? t.unit : '-',
               targetRange,
               evalResult,
               sub.submittedAt || '-',
@@ -707,7 +707,7 @@ export async function openPdfModal(targetUser = 'ALL') {
           tr.innerHTML = `
             <td class="p-2 border-r border-slate-200 font-semibold text-slate-800">${esc(t.name)}</td>
             <td class="p-2 border-r border-slate-200 text-slate-700">${esc(userInfo.name)} • <span class="font-mono text-indigo-700 font-bold">${esc(mName)}</span> [${esc(lv)}]</td>
-            <td class="p-2 border-r border-slate-200 text-center font-bold text-slate-900">${esc(val)} ${esc(t.unit || '')}</td>
+            <td class="p-2 border-r border-slate-200 text-center font-bold text-slate-900">${esc(val)}${t.type === 'number' && t.unit ? ` ${esc(t.unit)}` : ''}</td>
             <td class="p-2 border-r border-slate-200 text-center font-mono font-semibold text-indigo-900 bg-indigo-50/40">${rangeText}</td>
             <td class="p-2 text-center text-[11px]">${evalText}</td>
           `;

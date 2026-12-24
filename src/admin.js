@@ -260,7 +260,7 @@ export async function openTestConfigModal(testId = null) {
     document.getElementById('cfg-test-desc').value = test.description || '';
     document.getElementById('cfg-test-type').value = test.type;
     document.getElementById('cfg-test-options').value = (test.options || []).join(', ');
-    document.getElementById('cfg-test-unit').value = test.unit || '';
+    document.getElementById('cfg-test-unit').value = test.type === 'number' ? (test.unit || '') : '';
     document.getElementById('cfg-enable-levels').checked = Boolean(test.enableLevels);
     document.getElementById('cfg-levels-list').value = (test.levels || ['LV1', 'LV2', 'LV3']).join(', ');
     document.getElementById('cfg-enable-machine').checked = Boolean(test.enableMultiMachine);
@@ -302,7 +302,7 @@ export async function handleSaveTestConfig(event, callbacks = {}) {
 
   const rawOptions = document.getElementById('cfg-test-options').value;
   const options = rawOptions ? rawOptions.split(',').map(s => s.trim()).filter(Boolean) : [];
-  const unit = document.getElementById('cfg-test-unit').value.trim();
+  const unit = type === 'number' ? document.getElementById('cfg-test-unit').value.trim() : '';
 
   const enableLevels = document.getElementById('cfg-enable-levels').checked;
   const rawLevels = document.getElementById('cfg-levels-list').value;
