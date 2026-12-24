@@ -22,7 +22,9 @@ import {
   formatErrorMessage,
   renderIcons,
   setButtonLoading,
-  normalizeExpectedList
+  normalizeExpectedList,
+  isTestUserAccount,
+  isReportingLabUser
 } from './utils.js';
 
 import { logAuditEvent } from './audit.js';
@@ -92,10 +94,21 @@ export async function loadAdminUsersDropdown() {
   if (!userSelect) return;
   userSelect.innerHTML = '<option value="ALL">-- ทุกหน่วยงานที่ลงทะเบียน --</option>';
 
-  cachedUsersList.forEach(u => {
+  const nonAdminUsers = cachedUsersList.filter(u => u.role !== 'admin');
+  const reportingUsers = nonAdminUsers.filter(isReportingLabUser);
+  const testUsers = nonAdminUsers.filter(isTestUserAccount);
+
+  reportingUsers.forEach(u => {
     const opt = document.createElement('option');
     opt.value = u.username || u.email?.split('@')[0];
-    opt.textContent = `${esc(u.name)} (${esc(u.code || u.username)})`;
+    opt.textContent = `${u.name} (${u.code || u.username})`;
+    userSelect.appendChild(opt);
+  });
+
+  testUsers.forEach(u => {
+    const opt = document.createElement('option');
+    opt.value = u.username || u.email?.split('@')[0];
+    opt.textContent = `${u.name} (${u.code || u.username}) [ทดสอบ]`;
     userSelect.appendChild(opt);
   });
 }
@@ -553,7 +566,7 @@ export async function renderAdminUsersTable(callbacks = {}) {
         <div class="text-[11px] text-slate-400 font-mono">UID: ${esc(u.uid?.substring(0, 10))}...</div>
       </td>
       <td class="py-3.5 px-4">
-        <div class="font-semibold text-slate-800 text-xs">${esc(u.name)}</div>
+        <div class="font-semibold text-slate-800 text-xs flex flex-wrap items-center"><span>${esc(u.name)}</span>${isTestUserAccount(u) ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200 ml-1.5">ทดสอบระบบ</span>' : ''}</div>
         <div class="text-[11px] text-slate-500">${esc(u.department || '-')} • ติดต่อ: ${esc(u.contact || '-')}</div>
       </td>
       <td class="py-3.5 px-4 whitespace-nowrap font-mono text-xs font-semibold text-slate-700">
@@ -650,6 +663,12 @@ export function openCreateUserModal() {
   const roleSelect = document.getElementById('new-user-role');
   if (roleSelect) roleSelect.disabled = false;
 
+  const isTestCheckbox = document.getElementById('new-user-is-test');
+  if (isTestCheckbox) {
+    isTestCheckbox.checked = false;
+    isTestCheckbox.disabled = false;
+  }
+
   const saveLabel = document.getElementById('btn-save-new-user-label');
   if (saveLabel) saveLabel.textContent = 'สร้างผู้ใช้งาน';
 
@@ -697,6 +716,12 @@ export function openEditUserModal(u, isSelf = false) {
     roleSelect.disabled = Boolean(isSelf);
   }
 
+  const isTestCheckbox = document.getElementById('new-user-is-test');
+  if (isTestCheckbox) {
+    isTestCheckbox.checked = isTestUserAccount(u);
+    isTestCheckbox.disabled = Boolean(isSelf);
+  }
+
   const saveLabel = document.getElementById('btn-save-new-user-label');
   if (saveLabel) saveLabel.textContent = 'บันทึกการแก้ไข';
 
@@ -724,6 +749,8 @@ export async function handleCreateUser(e, callbacks = {}) {
   const contact = document.getElementById('new-user-contact').value.trim();
   const roleSelect = document.getElementById('new-user-role');
   const role = roleSelect?.value || 'user';
+  const isTestCheckbox = document.getElementById('new-user-is-test');
+  const isTestAccount = Boolean(isTestCheckbox?.checked);
 
   const isEditMode = Boolean(editUid);
   setButtonLoading(btn, true, isEditMode ? 'กำลังบันทึกการแก้ไข...' : 'กำลังสร้างบัญชี...');
@@ -738,6 +765,9 @@ export async function handleCreateUser(e, callbacks = {}) {
       };
       if (roleSelect && !roleSelect.disabled) {
         updates.role = role;
+      }
+      if (isTestCheckbox && !isTestCheckbox.disabled) {
+        updates.isTestAccount = isTestAccount;
       }
 
       await apiUpdateUser(editUid, updates);
@@ -756,7 +786,8 @@ export async function handleCreateUser(e, callbacks = {}) {
         code,
         department,
         contact,
-        role
+        role,
+        isTestAccount
       });
 
       if (created?.restored) {

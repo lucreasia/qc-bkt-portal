@@ -19,7 +19,8 @@ import {
   setButtonLoading,
   normalizeExpectedList,
   isTestAllowedForUser,
-  filterAllowedTests
+  filterAllowedTests,
+  isReportingLabUser
 } from './utils.js';
 
 import { logAuditEvent } from './audit.js';
@@ -46,7 +47,7 @@ export async function renderSubmissionMatrix(onViewSubmission) {
   const currentYear = now.getFullYear();
   const currentMonthIdx = now.getMonth();
 
-  const labUsers = users.filter(u => u.role !== 'admin');
+  const labUsers = users.filter(isReportingLabUser);
   const totalLabsEl = document.getElementById('stat-total-labs');
   if (totalLabsEl) totalLabsEl.textContent = labUsers.length;
 
@@ -222,7 +223,7 @@ export async function renderAdminResultsTable(onOpenEntry) {
 
   let targetUsers = [];
   if (userFilter === 'ALL') {
-    targetUsers = users.map(u => u.username || u.email?.split('@')[0]);
+    targetUsers = users.filter(isReportingLabUser).map(u => u.username || u.email?.split('@')[0]);
   } else {
     targetUsers = [userFilter];
   }
@@ -415,7 +416,7 @@ export async function exportAdminResultsCsv() {
 
   let targetUsers = [];
   if (userFilter === 'ALL') {
-    targetUsers = users.map(u => u.username || u.email?.split('@')[0]);
+    targetUsers = users.filter(isReportingLabUser).map(u => u.username || u.email?.split('@')[0]);
   } else {
     targetUsers = [userFilter];
   }
@@ -644,7 +645,7 @@ export async function openPdfModal(targetUser = 'ALL') {
   if (!tbody) return;
   tbody.innerHTML = '';
   const pdfFrag = document.createDocumentFragment();
-  const usersToExport = (targetUser === 'ALL') ? users.map(u => u.username || u.email?.split('@')[0]) : [targetUser];
+  const usersToExport = (targetUser === 'ALL') ? users.filter(isReportingLabUser).map(u => u.username || u.email?.split('@')[0]) : [targetUser];
 
   usersToExport.forEach(uKey => {
     const key = `${uKey}_${year}_${targetMonth}`;
