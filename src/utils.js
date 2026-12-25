@@ -296,3 +296,21 @@ export function filterAllowedTests(testConfigs, userObj) {
   const allowedSet = new Set(userObj.allowedTestIds);
   return testConfigs.filter(t => allowedSet.has(t.id));
 }
+
+// Check if a user account is a test/sandbox account (hidden from combined views & reports)
+export function isTestUserAccount(userObj) {
+  if (!userObj) return false;
+  if (userObj.isTestAccount === true) return true;
+  const code = String(userObj.code || '').trim().toUpperCase();
+  const username = String(userObj.username || userObj.email?.split('@')[0] || '').trim().toLowerCase();
+  const name = String(userObj.name || '').trim();
+  return code === 'TEST1' || username === 'test1' || name === 'ทดสอบระบบ';
+}
+
+// Check if a user account should appear in reporting dashboards & combined exports
+export function isReportingLabUser(userObj) {
+  if (!userObj) return false;
+  if (userObj.role === 'admin') return false;
+  if (isTestUserAccount(userObj)) return false;
+  return true;
+}

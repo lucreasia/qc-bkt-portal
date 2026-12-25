@@ -190,7 +190,7 @@ export async function renderUserDashboard() {
               <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-slate-200 text-xs shadow-2xs">
                 <span class="font-semibold text-slate-700">${esc(t.name)}</span>
                 <span class="text-slate-400 font-mono text-[11px]">(${esc(mKey)})</span>
-                <span class="font-bold text-indigo-700">${lvDetails} ${esc(t.unit || '')}</span>
+                <span class="font-bold text-indigo-700">${lvDetails}${t.type === 'number' && t.unit ? ` ${esc(t.unit)}` : ''}</span>
               </span>
             `);
           });

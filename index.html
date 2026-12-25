@@ -629,7 +629,7 @@
 
   <!-- ================= SYSTEM FOOTER ================= -->
   <footer class="py-6 text-center text-xs text-slate-400 space-y-1 no-print select-none">
-    <p class="font-medium text-slate-500">QC Online System V1.0.3</p>
+    <p class="font-medium text-slate-500">QC Online System V1.0.4</p>
     <p>@2026 LR Project</p>
   </footer>
 
@@ -793,6 +793,13 @@
             <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">ชื่อผู้ประสานงาน / ผู้รับผิดชอบ</label>
             <input type="text" id="new-user-contact" placeholder="เช่น เภสัชกร / นักเทคนิคการแพทย์ประจำศูนย์" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-indigo-500">
           </div>
+
+          <div class="pt-2 border-t border-slate-100">
+            <label class="flex items-start gap-2.5 cursor-pointer select-none">
+              <input type="checkbox" id="new-user-is-test" class="mt-0.5 w-4 h-4 rounded text-purple-600 focus:ring-purple-500">
+              <span class="text-xs font-medium text-slate-700 leading-snug">กำหนดเป็นบัญชีทดสอบระบบ (ซ่อนจากหน้ารวมและรายงานรวม)</span>
+            </label>
+          </div>
         </div>
 
         <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3 flex-shrink-0">
@@ -938,7 +945,8 @@
             </div>
             <div class="flex flex-col items-center justify-end text-center pt-8">
               <div class="w-40 border-b border-slate-400 mb-1"></div>
-              <span class="text-[11px] text-slate-600 font-medium">ผู้ตรวจสอบและรับรองผล</span>
+              <span class="text-[11px] text-slate-700 font-semibold">ทนพญ.สุจิตรา นาคสมบูรณ์</span>
+              <span class="text-[10px] text-slate-500">ทน.10768</span>
             </div>
           </div>
 

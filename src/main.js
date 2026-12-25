@@ -32,6 +32,7 @@ import {
 import {
   switchAdminTab,
   loadAdminUsersDropdown,
+  updateAdminTabCountBadges,
   renderAdminTestConfigsList,
   openTestConfigModal,
   closeTestConfigModal,
@@ -133,6 +134,7 @@ async function initAdminPortal() {
 
   await Promise.all([
     loadAdminUsersDropdown(),
+    updateAdminTabCountBadges(),
     renderSubmissionMatrix((u, yr, mo) => openEntryModal(u, yr, mo, true))
   ]);
 }
@@ -180,6 +182,7 @@ window.addEventListener('DOMContentLoaded', () => {
   });
   document.getElementById('matrix-refresh-btn')?.addEventListener('click', () => {
     apiInvalidateCache();
+    updateAdminTabCountBadges();
     renderSubmissionMatrix((u, yr, mo) => openEntryModal(u, yr, mo, true));
     showToast('รีเฟรชข้อมูลเรียบร้อย');
   });

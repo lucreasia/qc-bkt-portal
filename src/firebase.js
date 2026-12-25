@@ -315,7 +315,7 @@ export async function apiGetUsers(forceRefresh = false) {
   }
 }
 
-export async function apiCreateUserByAdmin({ email, password, name, code, department, contact, role }) {
+export async function apiCreateUserByAdmin({ email, password, name, code, department, contact, role, isTestAccount = false }) {
   const normEmail = normalizeUserEmail(email);
   const username = normEmail.split('@')[0];
 
@@ -365,6 +365,7 @@ export async function apiCreateUserByAdmin({ email, password, name, code, depart
       department: department || 'แผนกห้องปฏิบัติการมาตรฐาน',
       contact: contact || '-',
       role: role || 'user',
+      isTestAccount: Boolean(isTestAccount),
       createdAt: new Date().toISOString(),
       ...(isRestored ? { restoredAt: new Date().toISOString() } : {})
     };
